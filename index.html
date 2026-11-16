@@ -498,7 +498,7 @@ function selectAllFilteredVault(){
 // vs عَلَم "flag", both reduce to the same bare letters): when both cards are
 // vowelled, the vowels have to agree.
 const DUP_STOP=new Set("to the a an of be is are in on for with and or one something someone somebody it that this by at from as into".split(" "));
-function dupStem(t){return t.replace(/(ing|ed|es|s)$/,"");}
+function dupStem(t){return t.replace(/(ing|ed|es|s|e)$/,"");} // write / writes / writing → writ
 function engTokens(s){
   const out=new Set();
   String(s||"").toLowerCase().replace(/\([^)]*\)/g," ").split(/[^a-z]+/).forEach(t=>{
@@ -510,7 +510,8 @@ function engTokens(s){
 function engOverlap(a,b){for(const t of a)if(b.has(t))return true;return false;}
 // Bare letters of one headword: no vowels/tatweel, one alef, ى=ي, no article.
 function dupSkeleton(s){
-  let t=String(s||"").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
+  let t=String(s||"").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي") // ة/ه and hamza seats are spelled both ways, especially in dialect text
+    .replace(/\s+/g," ").trim();
   if(/^ال.{3,}$/.test(t))t=t.slice(2);
   return t;
 }
@@ -518,6 +519,7 @@ function dupSkeleton(s){
 // or the case ending on the last letter, which are grammar, not identity).
 function dupVowelKey(s){
   let t=String(s||"").replace(/ـ/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي")
+    .replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
     .replace(/[ً-ٍْٰ]/g,"")
     .replace(/([َُِ])ّ/g,"ّ$1")
     .replace(/\s+/g," ").trim();
@@ -531,10 +533,18 @@ function dupEntry(w){
   if(c&&c.a===w.arabic&&c.e===w.english&&c.t===w.wordType)return c;
   const base=verbBase(w.arabic)||String(w.arabic||"");
   const head=(base.split("·")[0]||"").trim();
+  const type=(w.wordType||"").toLowerCase();
+  // Other forms listed on the card that are real words in their own right: a
+  // noun's plural, a verb's present tense (not the masdar, which is its own word).
+  const segs=base.split("·").map(x=>x.trim()).filter(Boolean);
+  const sk=dupSkeleton(head);
+  const alts=(type==="verb"?segs.slice(1,2):segs.slice(1,3)).map(dupSkeleton).filter(k=>k.length>=3&&k!==sk);
   const e={a:w.arabic,e:w.english,t:w.wordType,
     full:normArabic(base),                       // whole entry, vowels stripped, preposition ignored
-    sk:dupSkeleton(head),vk:dupVowelKey(head),diac:/[َ-ّ]/.test(head),
-    eng:engTokens(w.english),type:(w.wordType||"").toLowerCase()};
+    sk,alts,vk:dupVowelKey(head),diac:/[َ-ّ]/.test(head),
+    eng:engTokens(w.english),type,
+    tk:type==="adjective"?"noun":type,           // the AI flips between Noun and Adjective for the same word
+    col:!!w.dialect&&w.dialect!=="MSA"};         // colloquial vowelling is never consistent
   dupCache.set(w,e);
   return e;
 }
@@ -546,10 +556,16 @@ function dupEntry(w){
 //   0 different
 function dupTier(a,b){
   if(!a.sk||a.sk!==b.sk)return 0;
-  if(a.diac&&b.diac&&a.vk!==b.vk)return 0;       // both vowelled and they disagree: different words
-  const oneBare=a.diac!==b.diac;                 // only one side has its vowels
-  const sameType=a.type===b.type;
+  const sameType=a.tk===b.tk;
   const ov=engOverlap(a.eng,b.eng),noEng=!a.eng.size||!b.eng.size;
+  if(a.diac&&b.diac&&a.vk!==b.vk){
+    // Both vowelled and the vowels disagree. Usually that means different words
+    // (عِلْم "science" / عَلَم "flag") — but when the meanings clearly agree it is far
+    // more likely one word vowelled two ways, and colloquial vowelling (كْتِير / كَتِير)
+    // is never consistent. Colloquial: same word. MSA: a "maybe", for you to judge.
+    return(ov&&sameType)?((a.col||b.col)?2:1):0;
+  }
+  const oneBare=a.diac!==b.diac;                 // only one side has its vowels
   // The meanings agree (or one side has none to compare, and the type matches):
   // identical text is "identical", anything else with the same headword is "same word".
   if(ov||(noEng&&sameType))return(!oneBare&&a.full&&a.full===b.full)?3:2;
@@ -558,13 +574,22 @@ function dupTier(a,b){
   // like ذَهَبَ "to go" and ذَهَبٌ "gold".
   return sameType?1:0;
 }
+// dupTier on the headwords, plus a link through the other forms on a card: a new
+// "كُتُبٌ" (books) is the plural already sitting on كِتَابٌ · كُتُبٌ, and a new
+// "يَكْتُبُ" is the present tense of كَتَبَ · يَكْتُبُ. Needs the meanings to agree.
+function dupTierAny(a,b){
+  const t=dupTier(a,b);if(t)return t;
+  if(!a.sk||!b.sk)return 0;
+  const link=a.alts.includes(b.sk)||b.alts.includes(a.sk)||a.alts.some(x=>b.alts.includes(x));
+  return(link&&engOverlap(a.eng,b.eng))?2:0;
+}
 // Does this candidate already exist in the deck? Returns the existing card or null.
 function findExistingWord(cand,pool){
   const words=pool||bw();
   if(!cand||!cand.arabic)return null;
   const ce=dupEntry(cand);
   if(!ce.sk)return null;
-  return words.find(w=>w&&w.arabic&&dupTier(ce,dupEntry(w))>=1)||null;
+  return words.find(w=>w&&w.arabic&&dupTierAny(ce,dupEntry(w))>=1)||null;
 }
 // Gate for every manual add path: refuse a repeat of the same word; if it only
 // shares its spelling (a different meaning), ask first. true = go ahead and add.
@@ -572,7 +597,7 @@ function dupGate(cand){
   const dup=findExistingWord(cand,bw());
   if(!dup)return true;
   const lvl=lvi(dup.leitnerLevel).l;
-  if(dupTier(dupEntry(cand),dupEntry(dup))>=2){toast(`Already in ${lvl}`,"#D9B45E");return false;}
+  if(dupTierAny(dupEntry(cand),dupEntry(dup))>=2){toast(`Already in ${lvl}`,"#D9B45E");return false;}
   return confirm(`"${dup.arabic}" (${dup.english||"no meaning saved"}) is already in ${lvl}, with a different meaning.\n\nAdd this one as well?`);
 }
 // Level order from lowest to highest
@@ -590,27 +615,37 @@ function dupKeepOrder(a,b){
 // Strongest links are joined first, so a group's confidence is its weakest
 // link that was actually needed to connect it.
 function findDuplicateGroups(){
+  const ents=[];
+  uw.forEach(w=>{if(!w||!w.arabic)return;const e=dupEntry(w);if(e.sk)ents.push({w,e});});
+  // Index every card under its headword AND its other forms (plural, present tense)
+  // so a card can meet the one that lists it as an alternate form.
   const buckets={};
-  uw.forEach(w=>{if(!w||!w.arabic)return;const e=dupEntry(w);if(e.sk)(buckets[e.sk]=buckets[e.sk]||[]).push({w,e});});
+  ents.forEach((x,i)=>{[x.e.sk,...x.e.alts].forEach(k=>{(buckets[k]=buckets[k]||[]).push(i);});});
+  const seen=new Set(),edges=[];
+  Object.values(buckets).forEach(ix=>{
+    for(let p=0;p<ix.length;p++)for(let q=p+1;q<ix.length;q++){
+      const i=Math.min(ix[p],ix[q]),j=Math.max(ix[p],ix[q]);
+      if(i===j)continue;
+      const k=i+"|"+j;if(seen.has(k))continue;seen.add(k);
+      const t=dupTierAny(ents[i].e,ents[j].e);if(t)edges.push([t,i,j]);
+    }
+  });
+  if(!edges.length)return[];
+  // Strongest links are joined first, so a group's confidence is its weakest
+  // link that was actually needed to connect it.
+  edges.sort((x,y)=>y[0]-x[0]);
+  const parent=ents.map((_,i)=>i),weak=ents.map(()=>3);
+  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  edges.forEach(([t,i,j])=>{
+    const a=find(i),b=find(j);if(a===b)return;
+    parent[b]=a;weak[a]=Math.min(weak[a],weak[b],t);
+  });
+  const comps={};
+  ents.forEach((x,i)=>{(comps[find(i)]=comps[find(i)]||[]).push(x.w);});
   const groups=[];
-  Object.values(buckets).forEach(list=>{
-    if(list.length<2)return;
-    const edges=[];
-    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){const t=dupTier(list[i].e,list[j].e);if(t)edges.push([t,i,j]);}
-    if(!edges.length)return;
-    edges.sort((x,y)=>y[0]-x[0]);
-    const parent=list.map((_,i)=>i),weak=list.map(()=>3);
-    const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
-    edges.forEach(([t,i,j])=>{
-      const a=find(i),b=find(j);if(a===b)return;
-      parent[b]=a;weak[a]=Math.min(weak[a],weak[b],t);
-    });
-    const comps={};
-    list.forEach((x,i)=>{(comps[find(i)]=comps[find(i)]||[]).push(x.w);});
-    Object.entries(comps).forEach(([root,ws])=>{
-      if(ws.length<2)return;
-      groups.push({key:list[0].e.sk,conf:weak[root],words:ws.sort(dupKeepOrder)});
-    });
+  Object.entries(comps).forEach(([root,ws])=>{
+    if(ws.length<2)return;
+    groups.push({key:ents[root].e.sk,conf:weak[root],words:ws.sort(dupKeepOrder)});
   });
   return groups.sort((a,b)=>b.conf-a.conf||b.words.length-a.words.length);
 }
@@ -3528,7 +3563,7 @@ function renderAddButtons(arabic, english, example, wordType){
   const words=bw();
   const cand={arabic,english,wordType};
   const existing=findExistingWord(cand,words);
-  if(existing&&dupTier(dupEntry(cand),dupEntry(existing))>=2){
+  if(existing&&dupTierAny(dupEntry(cand),dupEntry(existing))>=2){
     return`<div style="font-size:11px;color:#F0D48A;padding:6px 0">✓ Already in ${lvi(existing.leitnerLevel).l}</div>`;
   }
   return`<div style="display:flex;gap:8px;margin-top:4px">
