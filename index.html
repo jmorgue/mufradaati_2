@@ -620,14 +620,14 @@ function findDuplicateGroups(){
   // Index every card under its headword AND its other forms (plural, present tense)
   // so a card can meet the one that lists it as an alternate form.
   const buckets={};
-  ents.forEach((x,i)=>{[x.e.sk,...x.e.alts].forEach(k=>{(buckets[k]=buckets[k]||[]).push(i);});});
+  ents.forEach((x,i)=>{const l=lemmaOf(x.w);[x.e.sk,...x.e.alts,l?dupSkeleton(l.lemma):"",x.e.tk!=="verb"?femBase(x.e.sk):""].forEach(k=>{if(!k)return;const b=(buckets[k]=buckets[k]||[]);if(!b.includes(i))b.push(i);});});
   const seen=new Set(),edges=[];
   Object.values(buckets).forEach(ix=>{
     for(let p=0;p<ix.length;p++)for(let q=p+1;q<ix.length;q++){
       const i=Math.min(ix[p],ix[q]),j=Math.max(ix[p],ix[q]);
       if(i===j)continue;
       const k=i+"|"+j;if(seen.has(k))continue;seen.add(k);
-      const t=dupTierAny(ents[i].e,ents[j].e);if(t)edges.push([t,i,j]);
+      const t=Math.max(dupTierAny(ents[i].e,ents[j].e),lemmaLinkTier(ents[i],ents[j]));if(t)edges.push([t,i,j]);
     }
   });
   if(!edges.length)return[];
@@ -651,46 +651,296 @@ function findDuplicateGroups(){
 }
 
 // Deduplication is MANUAL and CONFIRMED. It used to run automatically on every
-// login and delete straight from Supabase — combined with an over-broad
-// normalizer that cost real vocabulary. It will not run unattended again: you
-// see every group, choose the card to keep, and a snapshot is taken first.
-let dupReview=null; // {groups,filter,shown,scope}
-const DUP_LABEL={3:["✓ Identical","#5FD3A0"],2:["◐ Same word","#D9B45E"],1:["? Maybe different meaning","#8DB5A5"]};
+// login and delete straight from Supabase. It will not run unattended again:
+// you see a dry-run report, choose what to apply, and a backup is kept for Undo.
+// ═══ One word = one card ═════════════════════════════════════════════
+// A word's identity is its dictionary form (lemma), not the form a text shows.
+// Gender, number and verb conjugation never make a new card. On top of the
+// matcher above this adds:
+//   • femBase: a feminine form meets its masculine card (meanings must agree,
+//     so مَدْرَسَة "school" never meets مُدَرِّس "teacher");
+//   • an AI lemma index (Settings ▸ Duplicates ▸ Scan), cached per card, that
+//     gives each card's dictionary form, says whether the card is only a
+//     plural / only a feminine / only a conjugation, and supplies the complete
+//     form (noun · plural, or past · present · masdar) when a card lacks it.
+// A masdar keeps its own card: its meaning can drift from the verb's, and the
+// verb card's masdar segment is never used for matching.
+function femBase(k){return(k&&k.length>=4&&/ه$/.test(k))?k.slice(0,-1):"";}
+// و/ف + ب/ك/ل + article glued onto a word seen in a text: وَبِالكِتَابِ → كتاب
+function stripClitics(k){
+  k=String(k||"");
+  const m=k.match(/^[وف]?[بكل]?ال(.{3,})$/)||k.match(/^[وف]?لل(.{3,})$/);
+  return m?m[1]:k;
+}
+function baseSegs(arabic){return verbSegs(verbBase(arabic));}
+const LEMMA_KINDS=new Set(["base","plural","feminine","conjugation","masdar"]);
+const FRAG_KINDS={plural:"plural only",feminine:"feminine only",conjugation:"conjugated form only"};
+function lemKey(){return"mufradat-lemmas-"+(CU?CU.username:"");}
+let lemmaIdxCache=null,lemmaIdxUser=null;
+function lemmaIdx(){
+  const u=CU?CU.username:"";
+  if(!lemmaIdxCache||lemmaIdxUser!==u){lemmaIdxCache=gLS(lemKey())||{};lemmaIdxUser=u;}
+  return lemmaIdxCache;
+}
+function saveLemmaIdx(){sLS(lemKey(),lemmaIdx());}
+// The scan result for this card, if the card hasn't been edited since.
+function lemmaOf(w){const e=w&&w.id?lemmaIdx()[w.id]:null;return e&&e.a===w.arabic?e:null;}
+function isFragment(w){const l=lemmaOf(w);return!!(l&&FRAG_KINDS[l.kind]);}
+// Extra links between two cards, beyond dupTierAny: the same AI lemma, one
+// card's lemma being the other's headword, or a feminine form of the other.
+function lemmaLinkTier(x,y){
+  const a=x.e,b=y.e;
+  if(!a.sk||!b.sk||a.tk!==b.tk)return 0;
+  const la=lemmaOf(x.w),lb=lemmaOf(y.w);
+  const ka=la?dupSkeleton(la.lemma):"",kb=lb?dupSkeleton(lb.lemma):"";
+  const ov=engOverlap(a.eng,b.eng),frag=isFragment(x.w)||isFragment(y.w);
+  if((ka&&(ka===kb||ka===b.sk))||(kb&&kb===a.sk))return(ov||frag)?2:1;
+  if(a.tk!=="verb"&&ov&&((femBase(a.sk)&&femBase(a.sk)===b.sk)||(femBase(b.sk)&&femBase(b.sk)===a.sk)))return 2;
+  return 0;
+}
+// Every key a card answers to when vetting new words: its headword, the plural /
+// present tense on it, and its AI lemma.
+function vetIndexAdd(idx,w){
+  if(!w||!w.arabic)return;
+  const e=dupEntry(w),l=lemmaOf(w);
+  const put=(k,via)=>{
+    if(!k||k.length<2)return;
+    const a=idx.get(k);if(!a)idx.set(k,[{w,via}]);else if(!a.some(x=>x.w===w))a.push({w,via});
+  };
+  put(e.sk,"head");e.alts.forEach(k=>put(k,"form"));if(l)put(dupSkeleton(l.lemma),"form");
+}
+function buildVetIndex(pool){const idx=new Map();pool.forEach(w=>vetIndexAdd(idx,w));return idx;}
+// Strict check for words read from a text or image. A match on the lemma is a
+// match, whatever form the text showed and even if the gloss is worded
+// differently. Same word type is still required (ذَهَبَ "to go" ≠ ذَهَبٌ "gold").
+function vetFind(cand,pool,idx){
+  const hit=findExistingWord(cand,pool);if(hit)return hit;
+  const ce=dupEntry(cand);if(!ce.sk)return null;
+  idx=idx||buildVetIndex(pool);
+  const seen=dupSkeleton(cand.seen||"");
+  // Bare letters can be shared by different words (مُدَرِّسَة "teacher" / مَدْرَسَة
+  // "school"), so landing on another card's HEADWORD also needs the vowels to
+  // agree when both are vowelled, or the meanings to overlap. Landing on a form
+  // listed on a card (its plural, present tense, or AI lemma) is enough alone.
+  const head=cand.arabic.split("·")[0].trim();
+  const forms=[[ce.sk,head],...ce.alts.map(k=>[k,""]),[seen,cand.seen||""],[stripClitics(seen),""]];
+  const ok=(x,src)=>{
+    const e=dupEntry(x.w);if(e.tk!==ce.tk)return false;
+    if(x.via!=="head")return true;
+    if(engOverlap(e.eng,ce.eng))return true;
+    // An unvowelled form from the text borrows the vowels of the entry's own headword.
+    if(!/[َ-ّ]/.test(src)&&dupSkeleton(head)===e.sk)src=head;
+    const diac=/[َ-ّ]/.test(src);
+    return!(diac&&e.diac&&dupVowelKey(src)!==e.vk);
+  };
+  for(const[k,src]of forms){
+    if(!k||k.length<2)continue;
+    const x=(idx.get(k)||[]).find(x=>ok(x,src));
+    if(x)return x.w;
+  }
+  if(ce.tk!=="verb"){
+    for(const k of [femBase(ce.sk),femBase(seen),femBase(stripClitics(seen))]){
+      if(!k)continue;
+      const x=(idx.get(k)||[]).find(x=>{const e=dupEntry(x.w);return e.tk===ce.tk&&engOverlap(e.eng,ce.eng);});
+      if(x)return x.w;
+    }
+  }
+  return null;
+}
+// The card you already own is missing a form the new entry has (a noun without
+// its plural, a verb without its present tense or masdar): the new arabic text
+// for it, or null. Same headword and type only, and the meanings must agree.
+function fillMissingForms(existing,cand){
+  const e=dupEntry(existing),c=dupEntry(cand);
+  if(!e.sk||e.sk!==c.sk||e.tk!==c.tk)return null;
+  if(e.eng.size&&c.eng.size&&!engOverlap(e.eng,c.eng))return null;
+  const have=baseSegs(existing.arabic),got=baseSegs(cand.arabic);
+  const max=e.tk==="verb"?3:2,upto=Math.min(max,got.length);
+  if(have.length>=upto)return null;
+  const next=have.slice();for(let i=have.length;i<upto;i++)next.push(got[i]);
+  const prep=verbSegs(existing.arabic).find(isPrepSeg);
+  return next.join(" · ")+(prep?" · "+prep:"");
+}
+// A verb card is in order when it has past · present · masdar and the present
+// tense isn't sitting in the first slot.
+function verbOrderOk(w){
+  const s=baseSegs(w.arabic).map(dupSkeleton);
+  if(s.length<3)return false;
+  return!(/^ي/.test(s[0])&&!/^[يتنبا]/.test(s[1]));
+}
+
+// ── AI lemma scan ──────────────────────────────────────────────────
+let cleanupScan=null; // {running,done,total,err}
+async function aiLemmaBatch(batch,apiKey){
+  const lines=batch.map((w,i)=>`${i} | ${w.arabic} | ${w.english||""} | ${w.wordType||""} | ${dl(w.dialect||"MSA")}`).join("\n");
+  const prompt=`You are an Arabic morphologist checking a learner's flashcards. For each card, give its dictionary form (lemma).
+
+Each line: index | arabic field | english | wordType | dialect
+
+Rules:
+- "lemma": the dictionary headword with full diacritics. Nouns, adjectives and participles (ism fa'il / ism maf'ul): masculine singular, indefinite, no article, no attached pronouns. Verbs: 3rd person masculine singular past (in a dialect, that dialect's past form). A card that is a masdar (verbal noun) keeps the masdar itself as its lemma. A set phrase keeps the phrase.
+- "kind": "base" when the card's headword already is the dictionary form; "plural" when the card is only a plural; "feminine" when it is only the feminine of a masculine word (inherently feminine nouns such as مَدْرَسَة or سَيَّارَة are "base"); "conjugation" when a verb card's first form is not the 3rd masculine singular past (a present tense, another person, an imperative); "masdar" for a verbal-noun card.
+- "full": the complete card text, ONLY when the card is a fragment (plural / feminine / conjugation), is missing a form, or has its verb forms out of order; otherwise "". Format: nouns, adjectives and participles "singular · plural" (leave out the plural only if the word has none); verbs "past · present · masdar", always all three, 3rd masculine singular, also for dialect verbs. Keep the card's dialect and meaning. Full diacritics. No prepositions.
+- "meaning": for a plural / feminine / conjugation card only, the English meaning of the dictionary form (e.g. "bird" for a card "birds"); otherwise "".
+
+Cards:
+${lines}
+
+Return ONLY a JSON array, one object per card, same indexes: [{"i":0,"lemma":"...","kind":"base","full":"","meaning":""}]`;
+  const res=await fetch("https://tiny-sound-c8ff.jmorgansmith03.workers.dev",{method:"POST",
+    headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01"},
+    body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:12000,messages:[{role:"user",content:prompt}]})});
+  const data=await res.json();
+  if(data.error)throw new Error(data.error.message||"API error");
+  const raw=data.content?.map(c=>c.text||"").join("")||"";
+  const parsed=JSON.parse(raw.replace(/```json|```/g,"").trim());
+  return Array.isArray(parsed)?parsed:[];
+}
+async function scanLemmas(){
+  if(cleanupScan&&cleanupScan.running)return;
+  if(!navigator.onLine){toast("AI features need a connection","#D9B45E");return;}
+  const apiKey=(gLS(`mufradat-apikey-${CU.username}`)||'').replace(/^["']|["']$/g,'');
+  if(!apiKey){toast("No API key. Add it in Settings.","#F07A7A");return;}
+  const todo=uw.filter(w=>w&&w.arabic&&!lemmaOf(w));
+  if(!todo.length){toast("Every card is already scanned ✓");return;}
+  cleanupScan={running:true,done:0,total:todo.length,err:""};R();
+  const B=100;
+  for(let i=0;i<todo.length;i+=B){
+    if(!cleanupScan.running)break;
+    const batch=todo.slice(i,i+B);
+    try{
+      const out=await aiLemmaBatch(batch,apiKey);
+      const idx=lemmaIdx();
+      out.forEach(o=>{
+        const w=batch[+o.i];if(!w||!o||!o.lemma)return;
+        idx[w.id]={a:w.arabic,lemma:String(o.lemma).trim(),kind:LEMMA_KINDS.has(o.kind)?o.kind:"base",full:String(o.full||"").trim(),en:String(o.meaning||"").trim()};
+      });
+      saveLemmaIdx();
+    }catch(e){console.error("[lemma scan]",e);cleanupScan.err=e.message||String(e);break;}
+    cleanupScan.done=Math.min(todo.length,i+B);R();
+  }
+  const s=cleanupScan;s.running=false;
+  toast(s.err?`Scan stopped after ${s.done} cards: ${s.err}`:`Scanned ${s.done} card${s.done!==1?"s":""} ✓`,s.err?"#F07A7A":undefined);
+  R();
+}
+function stopLemmaScan(){if(cleanupScan)cleanupScan.running=false;}
+
+// ── Audit: the numbers, counted from the deck as it is right now ──
+function computeAudit(){
+  const g=findDuplicateGroups(),real=g.filter(x=>x.conf>=2);
+  let V=0,M=0,L=0;
+  uw.forEach(w=>{const l=levelOf(w);if(l==="V")V++;else if(l==="M")M++;else L++;});
+  return{cards:uw.length,V,M,L,
+    groups:real.length,extra:real.reduce((n,x)=>n+x.words.length-1,0),
+    maybe:g.filter(x=>x.conf===1).length,
+    frag:uw.filter(isFragment).length,
+    verbsBad:uw.filter(w=>(w.wordType||"").toLowerCase()==="verb"&&!verbOrderOk(w)).length,
+    scanned:uw.filter(w=>lemmaOf(w)).length};
+}
+
+// ── Cleanup: dry run → apply (backup first) → verify → undo ──────────
+// Nothing is deleted until you press the button on the report. The survivor in
+// each group is the card at the highest level (Vault lowest, Mastered highest);
+// what it lacks (plural, verb forms, meaning, example) is copied onto it first.
+let dupReview=null;     // {groups,fixes,filter,shown,scope,before}
+let cleanupResult=null; // {before,after,removed,edited,at}
+let cleanupLookup="";
+const DUP_LABEL={3:["✓ Identical","#5FD3A0"],2:["◐ Same word","#D9B45E"],1:["? Maybe a different word","#8DB5A5"]};
+function cleanupUndoKey(){return"mufradat-cleanup-undo-"+(CU?CU.username:"");}
+// What the kept card will look like after the merge.
+function mergedForms(g){
+  const keep=g.words.find(w=>w.id===g.keep)||g.words[0];
+  const ke=dupEntry(keep),max=ke.tk==="verb"?3:2;
+  const bases=g.words.filter(w=>!isFragment(w)&&dupEntry(w).tk===ke.tk);
+  let src=isFragment(keep)?null:keep;
+  if(!src&&bases.length)src=bases.slice().sort((a,b)=>baseSegs(b.arabic).length-baseSegs(a.arabic).length)[0];
+  let segs=src?baseSegs(src.arabic):[];
+  if(!segs.length){const f=g.words.map(lemmaOf).find(l=>l&&l.full);segs=f?verbSegs(f.full):baseSegs(keep.arabic);}
+  const head=dupSkeleton(segs[0]||"");
+  const donors=[...g.words.map(w=>baseSegs(w.arabic)),
+    ...g.words.map(w=>{const l=lemmaOf(w);return l&&l.full?verbSegs(l.full):null;}).filter(Boolean)];
+  donors.forEach(d=>{if(dupSkeleton(d[0]||"")!==head)return;for(let i=segs.length;i<Math.min(max,d.length);i++)segs.push(d[i]);});
+  // A plural-only card in the group is the plural the kept noun may be missing.
+  if(ke.tk!=="verb"&&segs.length<2){
+    const pl=g.words.find(w=>{const l=lemmaOf(w);return l&&l.kind==="plural";});
+    if(pl)segs.push(baseSegs(pl.arabic)[0]);
+  }
+  const prep=verbSegs(keep.arabic).find(isPrepSeg)||(ke.tk==="verb"?g.words.map(w=>verbSegs(w.arabic).find(isPrepSeg)).find(Boolean):null);
+  const arabic=segs.join(" · ")+(prep?" · "+prep:"");
+  const from=src||keep;
+  return{arabic,wordType:from.wordType||keep.wordType,
+    english:(isFragment(keep)&&src&&(src.english||"").trim())?src.english:((keep.english||"").trim()?keep.english:(g.words.find(w=>(w.english||"").trim())||{}).english||""),
+    changed:arabic!==keep.arabic};
+}
+function buildCleanupPlan(scope){
+  const inScope=w=>scope!=="V"||levelOf(w)==="V";
+  const all=findDuplicateGroups().filter(g=>g.words.some(inScope));
+  const inGroup=new Set();
+  const groups=all.map((g,i)=>{g.words.forEach(w=>inGroup.add(w.id));
+    return{id:i,conf:g.conf,words:g.words,keep:g.words[0].id,include:g.conf>=2};});  // "maybe" groups start unticked
+  // Cards on their own that the scan says are a fragment, incomplete, or out of order.
+  const fixes=[];
+  uw.forEach(w=>{
+    if(inGroup.has(w.id)||!inScope(w))return;
+    const l=lemmaOf(w);if(!l||!l.full)return;
+    const after=verbSegs(l.full).filter(s=>!isPrepSeg(s));if(!after.length)return;
+    const before=baseSegs(w.arabic);
+    if(normArabic(after.join(" · "))===normArabic(before.join(" · ")))return;
+    const frag=!!FRAG_KINDS[l.kind],isVerb=(w.wordType||"").toLowerCase()==="verb";
+    // Never let the scan swap a complete card for a different word.
+    if(!frag&&dupSkeleton(after[0])!==dupSkeleton(before[0])&&!(isVerb&&!verbOrderOk(w)))return;
+    if(!frag&&after.length<=before.length&&!(isVerb&&!verbOrderOk(w)))return;
+    const prep=verbSegs(w.arabic).find(isPrepSeg);
+    fixes.push({id:w.id,before:w.arabic,after:after.join(" · ")+(prep?" · "+prep:""),include:true,
+      english:frag&&l.en?l.en:"",
+      reason:frag?`${FRAG_KINDS[l.kind]}, no other card for this word: becomes a complete card`
+        :isVerb?"verb not in past · present · masdar order":"missing its plural"});
+  });
+  return{groups,fixes};
+}
 function startDupReview(scope){
-  const all=findDuplicateGroups();
-  const groups=all.filter(g=>scope!=="V"||g.words.some(w=>levelOf(w)==="V")).map((g,i)=>({
-    id:i,conf:g.conf,words:g.words,keep:g.words[0].id,include:g.conf>=2}));   // "maybe" groups start unticked
-  if(!groups.length){toast("No duplicates found ✓");return;}
-  const first=[3,2,1].find(c=>groups.some(g=>g.conf===c));
-  dupReview={groups,filter:first,shown:25,scope:scope||"all"};
+  const{groups,fixes}=buildCleanupPlan(scope);
+  if(!groups.length&&!fixes.length){toast("Nothing to clean up ✓");return;}
+  const first=[3,2,1].find(c=>groups.some(g=>g.conf===c))||"fix";
+  dupReview={groups,fixes,filter:first,shown:25,scope:scope||"all",before:computeAudit()};
   V("dup-review");
 }
 function dupSetFilter(c){dupReview.filter=c;dupReview.shown=25;R();}
 function dupMore(){dupReview.shown+=25;R();}
 function dupToggle(gid){const g=dupReview.groups.find(x=>x.id===gid);if(g){g.include=!g.include;R();}}
+function dupFixToggle(i){const f=dupReview.fixes[i];if(f){f.include=!f.include;R();}}
 function dupKeep(gid,wid){const g=dupReview.groups.find(x=>x.id===gid);if(g){g.keep=wid;R();}}
-function dupTickAll(on){dupReview.groups.forEach(g=>{if(g.conf===dupReview.filter)g.include=!!on;});R();}
+function dupTickAll(on){
+  if(dupReview.filter==="fix")dupReview.fixes.forEach(f=>f.include=!!on);
+  else dupReview.groups.forEach(g=>{if(g.conf===dupReview.filter)g.include=!!on;});
+  R();
+}
 function dupCancel(){const s=dupReview&&dupReview.scope;dupReview=null;if(s==="V")GL("V");else V("settings");}
 async function applyDupReview(){
   const r=dupReview;if(!r)return;
-  const chosen=r.groups.filter(g=>g.include);
+  const chosen=r.groups.filter(g=>g.include),fixes=r.fixes.filter(f=>f.include);
   const victimsN=chosen.reduce((n,g)=>n+g.words.length-1,0);
-  if(!chosen.length)return;
-  if(!confirm(`Delete ${victimsN} duplicate card${victimsN!==1?"s":""} across ${chosen.length} group${chosen.length!==1?"s":""}, keeping the one marked in each?\n\nWhat the kept card is missing (an example sentence, prepositions, a priority star) is copied over first. A backup snapshot is taken before anything is deleted (Settings ▸ Backup & Restore).`))return;
-  takeSnapshot("before-dedupe");
-  let removed=0;
+  if(!chosen.length&&!fixes.length)return;
+  if(!confirm(`Delete ${victimsN} duplicate card${victimsN!==1?"s":""} across ${chosen.length} group${chosen.length!==1?"s":""}${fixes.length?` and complete ${fixes.length} card${fixes.length!==1?"s":""}`:""}?\n\nWhat each kept card is missing (plural, verb forms, meaning, example, prepositions, priority star) is copied onto it first. A backup is saved, and Undo puts everything back exactly as it was.`))return;
+  takeSnapshot("before-cleanup");
+  const undo={at:Date.now(),deleted:[],modified:[]};
+  const touch=w=>{if(!undo.modified.some(m=>m.id===w.id))undo.modified.push({id:w.id,before:{arabic:w.arabic,english:w.english,example:w.example||"",wordType:w.wordType,priority:!!w.priority,prepCheck:w.prepCheck}});};
+  let removed=0,edited=new Set();
   for(const g of chosen){
     const keep=uw.find(w=>w.id===g.keep);if(!keep)continue;
+    const m=mergedForms(g);
+    touch(keep);
+    if(m.changed){keep.arabic=m.arabic;edited.add(keep.id);}
+    if(m.wordType&&m.wordType!==keep.wordType){keep.wordType=m.wordType;edited.add(keep.id);}
+    if(m.english&&m.english!==keep.english){keep.english=m.english;edited.add(keep.id);}
     for(const cw of g.words){
       if(cw.id===g.keep)continue;
       const v=uw.find(w=>w.id===cw.id);if(!v)continue;
       if(!(keep.example||"").trim()&&(v.example||"").trim())keep.example=v.example;
       if(!(keep.english||"").trim()&&(v.english||"").trim())keep.english=v.english;
       if(v.priority)keep.priority=true;
-      if(keep.wordType==="Verb"&&!hasPrep(keep)&&hasPrep(v)){
-        const seg=verbSegs(v.arabic).find(isPrepSeg);
-        if(seg){keep.arabic=verbBase(keep.arabic)+" · "+seg;if(v.prepCheck)keep.prepCheck=v.prepCheck;}
-      }
+      if(v.prepCheck&&!keep.prepCheck&&hasPrep(keep))keep.prepCheck=v.prepCheck;
+      undo.deleted.push({w:{...v},p:prog[v.id]?{...prog[v.id]}:null});
       uw=uw.filter(x=>x.id!==v.id);
       delete prog[v.id];
       queuePendingDelete(v.id);
@@ -698,54 +948,191 @@ async function applyDupReview(){
       removed++;
     }
   }
+  for(const f of fixes){
+    const w=uw.find(x=>x.id===f.id);if(!w||w.arabic!==f.before)continue;
+    touch(w);w.arabic=f.after;if(f.english)w.english=f.english;edited.add(w.id);
+  }
+  undo.modified=undo.modified.filter(m=>{const w=uw.find(x=>x.id===m.id);return w&&(w.arabic!==m.before.arabic||w.english!==m.before.english||(w.example||"")!==m.before.example||w.wordType!==m.before.wordType||!!w.priority!==m.before.priority||w.prepCheck!==m.before.prepCheck);});
+  sLS(cleanupUndoKey(),undo);
   saveUW();saveProgLocal();
   await flushPendingDeletes();
   await saveProgressToDB();
-  const scope=r.scope;dupReview=null;
-  toast(`${removed} duplicate${removed!==1?"s":""} removed ✓`);
-  if(scope==="V")GL("V");else V("settings");
+  cleanupResult={before:r.before,after:computeAudit(),removed,edited:edited.size,at:undo.at,
+    skippedGroups:r.groups.length-chosen.length,skippedFixes:r.fixes.length-fixes.length};
+  dupReview=null;
+  toast(`${removed} duplicate${removed!==1?"s":""} removed · ${edited.size} card${edited.size!==1?"s":""} completed ✓`);
+  V("cleanup-done");
+}
+async function undoCleanup(){
+  const u=gLS(cleanupUndoKey());
+  if(!u){toast("Nothing to undo","#D9B45E");return;}
+  if(!confirm(`Undo the cleanup from ${new Date(u.at).toLocaleString()}?\n\nThis brings back ${u.deleted.length} deleted card${u.deleted.length!==1?"s":""} (with their levels and stars) and returns ${u.modified.length} edited card${u.modified.length!==1?"s":""} to how they were.`))return;
+  const back=new Set(u.deleted.map(d=>d.w.id));
+  setPendingDeletes(getPendingDeletes().filter(id=>!back.has(id)));
+  u.deleted.forEach(({w,p})=>{
+    if(uw.some(x=>x.id===w.id))return;
+    uw.push(w);
+    prog[w.id]=p||{leitnerLevel:mig(w.leitnerLevel||"V"),nextReview:Date.now(),queuedAt:Date.now()};
+    delete lastSyncedWords[w.id];delete lastSyncedProg[w.id]; // force a re-upload
+  });
+  u.modified.forEach(m=>{
+    const w=uw.find(x=>x.id===m.id);if(!w)return;
+    w.arabic=m.before.arabic;w.english=m.before.english;w.example=m.before.example;w.wordType=m.before.wordType;
+    if(m.before.priority)w.priority=true;else delete w.priority;
+    if(m.before.prepCheck!==undefined)w.prepCheck=m.before.prepCheck;else delete w.prepCheck;
+  });
+  saveUW();saveProgLocal();
+  try{localStorage.removeItem(cleanupUndoKey());}catch(e){}
+  await saveProgressToDB();
+  cleanupResult=null;
+  toast(`Cleanup undone: ${u.deleted.length} card${u.deleted.length!==1?"s":""} restored ✓`);
+  V("settings");
+}
+// "Is this word in my deck, and how many times?" — for checking known cases by name.
+function setCleanupLookup(v){cleanupLookup=(v||"").trim();R();}
+function cleanupLookupHtml(){
+  const q=cleanupLookup,esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  let res="";
+  if(q){
+    const qa=dupSkeleton(q),ql=q.toLowerCase(),isAr=/[؀-ۿ]/.test(q);
+    const hits=uw.filter(w=>{
+      if(isAr){const e=dupEntry(w),l=lemmaOf(w);return e.sk===qa||e.alts.includes(qa)||(l&&dupSkeleton(l.lemma)===qa)||femBase(qa)===e.sk||normArabic(w.arabic).includes(normArabic(q));}
+      return(w.english||"").toLowerCase().includes(ql);
+    });
+    const groups=findDuplicateGroups();
+    res=hits.length?`<div style="font-size:11px;color:${hits.length>1?"#D9B45E":"#5FD3A0"};margin:8px 0 6px">${hits.length} card${hits.length!==1?"s":""} match “${esc(q)}”</div>`+hits.slice(0,30).map(w=>{
+      const g=groups.find(x=>x.words.some(y=>y.id===w.id)),lv=lvi(levelOf(w)),l=lemmaOf(w);
+      return`<div style="padding:7px 10px;margin-bottom:5px;border-radius:8px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06)">
+        <div style="font-family:'Amiri',serif;direction:rtl;text-align:right;font-size:17px;color:#F0D48A">${esc(w.arabic)}</div>
+        <div style="font-size:11px;color:#EEE8D5">${esc(w.english)}</div>
+        <div style="font-size:10px;color:#8DB5A5;margin-top:2px"><span style="color:${lv.c}">${lv.l}</span> · ${w.wordType||""}${l?` · lemma ${esc(l.lemma)}${FRAG_KINDS[l.kind]?` · <span style="color:#F07A7A">${FRAG_KINDS[l.kind]}</span>`:""}`:""}${g?` · <span style="color:${DUP_LABEL[g.conf][1]}">in a ${g.words.length}-card duplicate group</span>`:""}</div>
+      </div>`;}).join(""):`<div style="font-size:11px;color:#8DB5A5;margin-top:8px">No card matches “${esc(q)}”.</div>`;
+  }
+  return`<div style="display:flex;gap:8px">
+    <input id="cl-lookup" class="inp" value="${esc(q)}" placeholder="Check a word by name (Arabic or English)" onkeydown="if(event.key==='Enter')setCleanupLookup(this.value)" style="flex:1;font-size:13px;padding:9px 12px"/>
+    <button class="btn2" onclick="setCleanupLookup(document.getElementById('cl-lookup').value)" style="font-size:12px;padding:9px 14px;flex-shrink:0">Check</button>
+  </div>${res}`;
+}
+function auditTableHtml(b,a){
+  const row=(l,x,y,goodZero)=>`<tr><td style="padding:5px 0;color:#8DB5A5">${l}</td><td style="text-align:right;color:#EEE8D5">${x}</td>${a?`<td style="text-align:right;font-weight:600;color:${goodZero?(y===0?"#5FD3A0":"#F07A7A"):"#EEE8D5"}">${y}</td>`:""}</tr>`;
+  const v=(o,k)=>o?o[k]:"";
+  return`<table style="width:100%;font-size:12px;border-collapse:collapse">
+    <tr><th></th><th style="text-align:right;font-size:10px;color:#8DB5A5;font-weight:400">${a?"Before":"Now"}</th>${a?`<th style="text-align:right;font-size:10px;color:#8DB5A5;font-weight:400">After</th>`:""}</tr>
+    ${row("Cards in total",b.cards,v(a,"cards"))}
+    ${row("&nbsp;&nbsp;Levels 1–5",b.L,v(a,"L"))}
+    ${row("&nbsp;&nbsp;Vault",b.V,v(a,"V"))}
+    ${row("&nbsp;&nbsp;Mastered",b.M,v(a,"M"))}
+    ${row("Duplicate groups",b.groups,v(a,"groups"),true)}
+    ${row("Extra copies in them",b.extra,v(a,"extra"),true)}
+    ${row("Plural / feminine / conjugation-only cards",b.frag,v(a,"frag"),true)}
+    ${row("Verb cards not past · present · masdar",b.verbsBad,v(a,"verbsBad"),true)}
+    ${row("Same spelling, maybe different word (your call)",b.maybe,v(a,"maybe"))}
+  </table>`;
+}
+function cleanupSettingsHtml(){
+  const a=computeAudit(),s=cleanupScan,undo=gLS(cleanupUndoKey());
+  const pct=a.cards?Math.round(a.scanned/a.cards*100):0;
+  return`<div style="font-size:11px;color:#8DB5A5;margin-bottom:12px;line-height:1.6">One word = one card. A word is matched on its dictionary form, so a plural, a feminine form or another conjugation of a word you own counts as that word. A masdar may also keep a card of its own.</div>
+    ${auditTableHtml(a)}
+    <div style="margin:14px 0 6px;font-size:11px;color:#8DB5A5;line-height:1.6"><strong style="color:#EEE8D5">AI lemma scan:</strong> ${a.scanned} of ${a.cards} cards (${pct}%). The scan finds cards that are only a plural, only a feminine, or only a conjugation, and supplies the missing forms. Without it, only duplicates the app can see from the spelling are found.</div>
+    ${s&&s.running?`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden"><div style="width:${s.total?Math.round(s.done/s.total*100):0}%;height:100%;background:#D9B45E"></div></div><span style="font-size:11px;color:#D9B45E">${s.done}/${s.total}</span><button class="btn2" onclick="stopLemmaScan()" style="font-size:11px;padding:5px 10px">Stop</button></div>`:""}
+    ${s&&s.err&&!s.running?`<div style="font-size:11px;color:#F07A7A;margin-bottom:8px">Last scan stopped: ${String(s.err).replace(/</g,"&lt;")}</div>`:""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn2" onclick="scanLemmas()" ${s&&s.running?"disabled":""} style="font-size:12px;padding:9px 14px">${a.scanned<a.cards?`✦ Scan ${a.cards-a.scanned} card${a.cards-a.scanned!==1?"s":""}`:"✓ All scanned"}</button>
+      <button class="btn1" onclick="startDupReview()" style="font-size:12px;padding:9px 16px">Dry run: see what would change</button>
+      ${undo?`<button class="btn2" onclick="undoCleanup()" style="font-size:12px;padding:9px 14px;color:#F07A7A;border-color:rgba(240,122,122,.35)">↩ Undo last cleanup (${new Date(undo.at).toLocaleDateString("en",{month:"short",day:"numeric"})})</button>`:""}
+    </div>
+    ${cleanupLookupHtml()}`;
 }
 function rDupReview(){
   const r=dupReview;
   if(!r)return`<div style="text-align:center;padding:50px 0;color:#8DB5A5;font-size:13px">Nothing to review.</div>`;
   const cnt=c=>r.groups.filter(g=>g.conf===c).length;
-  const tab=c=>{const on=r.filter===c;const[l,col]=DUP_LABEL[c];return`<button onclick="dupSetFilter(${c})" style="padding:6px 11px;border-radius:20px;border:1px solid ${on?col:"rgba(217,180,94,.18)"};background:${on?"rgba(217,180,94,.12)":"transparent"};color:${on?col:"#8DB5A5"};font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap">${l.replace(/^[^ ]+ /,"")} ${cnt(c)}</button>`;};
-  const list=r.groups.filter(g=>g.conf===r.filter);
-  const shown=list.slice(0,r.shown);
-  const sel=r.groups.filter(g=>g.include);
+  const tabBtn=(key,label,n,col)=>{const on=r.filter===key;return`<button onclick="dupSetFilter(${typeof key==="string"?`'${key}'`:key})" style="padding:6px 11px;border-radius:20px;border:1px solid ${on?col:"rgba(217,180,94,.18)"};background:${on?"rgba(217,180,94,.12)":"transparent"};color:${on?col:"#8DB5A5"};font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap">${label} ${n}</button>`;};
+  const sel=r.groups.filter(g=>g.include),fixSel=r.fixes.filter(f=>f.include);
   const del=sel.reduce((n,g)=>n+g.words.length-1,0);
   const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  const ar=(t,sz,col)=>`<div style="font-family:'Amiri',serif;direction:rtl;text-align:right;font-size:${sz}px;color:${col};line-height:1.5">${esc(t)}</div>`;
   const card=g=>{
-    const[lab,col]=DUP_LABEL[g.conf];
+    const[lab,col]=DUP_LABEL[g.conf],m=mergedForms(g);
     return`<div style="background:var(--panel);border:1px solid ${g.include?"rgba(240,122,122,.4)":"rgba(217,180,94,0.18)"};border-radius:12px;padding:12px 14px;margin-bottom:10px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#EEE8D5"><input type="checkbox" ${g.include?"checked":""} onchange="dupToggle(${g.id})" style="width:17px;height:17px;accent-color:#D9B45E;cursor:pointer"/>Merge — delete ${g.words.length-1}, keep 1</label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#EEE8D5"><input type="checkbox" ${g.include?"checked":""} onchange="dupToggle(${g.id})" style="width:17px;height:17px;accent-color:#D9B45E;cursor:pointer"/>Merge: keep 1, delete ${g.words.length-1}</label>
         <span style="font-size:10px;color:${col};border:1px solid ${col};border-radius:20px;padding:2px 9px;white-space:nowrap">${lab}</span>
       </div>
-      ${g.words.map(w=>{const lv=lvi(levelOf(w));const k=g.keep===w.id;
+      ${g.words.map(w=>{const lv=lvi(levelOf(w));const k=g.keep===w.id;const l=lemmaOf(w);
         return`<label style="display:flex;align-items:flex-start;gap:9px;padding:8px 9px;margin-bottom:5px;border-radius:9px;cursor:pointer;background:${k?"rgba(95,211,160,.08)":"rgba(255,255,255,.02)"};border:1px solid ${k?"rgba(95,211,160,.4)":"rgba(255,255,255,.06)"}">
           <input type="radio" name="dk${g.id}" ${k?"checked":""} onchange="dupKeep(${g.id},'${w.id}')" style="width:16px;height:16px;accent-color:#5FD3A0;cursor:pointer;margin-top:4px;flex-shrink:0"/>
           <div style="flex:1;min-width:0">
-            <div style="font-family:'Amiri',serif;direction:rtl;text-align:right;font-size:19px;color:#F0D48A;line-height:1.5">${esc(w.arabic)}</div>
+            ${ar(w.arabic,19,"#F0D48A")}
             <div style="font-size:12px;color:#EEE8D5">${esc(w.english)||"<span style='color:#8DB5A5'>(no meaning)</span>"}</div>
-            <div style="font-size:10px;color:#8DB5A5;margin-top:2px"><span style="color:${lv.c}">${lv.l}</span> · ${w.wordType||""} · ${dl(w.dialect||"")}${(w.example||"").trim()?" · has example":""}${w.priority?" · ★":""}</div>
+            <div style="font-size:10px;color:#8DB5A5;margin-top:2px"><span style="color:${lv.c}">${lv.l}</span> · ${w.wordType||""} · ${dl(w.dialect||"")}${(w.example||"").trim()?" · has example":""}${w.priority?" · ★":""}${l&&FRAG_KINDS[l.kind]?` · <span style="color:#F07A7A">${FRAG_KINDS[l.kind]}</span>`:""}</div>
           </div>
           ${k?`<span style="font-size:10px;color:#5FD3A0;flex-shrink:0;margin-top:3px">keep</span>`:`<span style="font-size:10px;color:#F07A7A;flex-shrink:0;margin-top:3px">${g.include?"delete":""}</span>`}
         </label>`;}).join("")}
+      ${m.changed&&g.include?`<div style="font-size:10px;color:#8DB5A5;margin-top:6px">Kept card becomes:</div>${ar(m.arabic,17,"#5FD3A0")}`:""}
     </div>`;};
-  return`<div style="font-size:18px;font-weight:600;color:#D9B45E;margin-bottom:4px">Review duplicates${r.scope==="V"?" — Vault":""}</div>
-  <div style="font-size:12px;color:#8DB5A5;margin-bottom:14px;line-height:1.6">Cards that look like the same word. In each group the green one is kept — tap another to keep that one instead. Nothing is deleted until you press the button below, and a backup is taken first.
-    <strong style="color:#EEE8D5">Identical</strong> and <strong style="color:#EEE8D5">Same word</strong> groups start ticked; <strong style="color:#EEE8D5">Maybe different meaning</strong> groups share spelling but not meaning (like عَيْنٌ "eye" / "spring"), so they start unticked.</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${[3,2,1].filter(c=>cnt(c)).map(tab).join("")}</div>
+  const fixCard=(f,i)=>{const w=uw.find(x=>x.id===f.id)||{};const lv=lvi(levelOf(w));
+    return`<div style="background:var(--panel);border:1px solid ${f.include?"rgba(217,180,94,.4)":"rgba(217,180,94,0.18)"};border-radius:12px;padding:12px 14px;margin-bottom:10px">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#EEE8D5;margin-bottom:6px"><input type="checkbox" ${f.include?"checked":""} onchange="dupFixToggle(${i})" style="width:17px;height:17px;accent-color:#D9B45E;cursor:pointer"/>${esc(f.reason)}</label>
+      ${ar(f.before,17,"#8DB5A5")}
+      <div style="font-size:10px;color:#8DB5A5">becomes</div>
+      ${ar(f.after,19,"#5FD3A0")}
+      <div style="font-size:10px;color:#8DB5A5">${esc(w.english)}${f.english&&f.english!==w.english?` → <span style="color:#5FD3A0">${esc(f.english)}</span>`:""} · <span style="color:${lv.c}">${lv.l}</span></div>
+    </div>`;};
+  const isFix=r.filter==="fix";
+  const list=isFix?r.fixes:r.groups.filter(g=>g.conf===r.filter);
+  const shown=list.slice(0,r.shown);
+  const after={...r.before,cards:r.before.cards-del};
+  return`<div style="font-size:18px;font-weight:600;color:#D9B45E;margin-bottom:4px">Dry run: cleanup report${r.scope==="V"?" (Vault)":""}</div>
+  <div style="font-size:12px;color:#8DB5A5;margin-bottom:14px;line-height:1.6">Nothing has changed yet. In each group the card at the highest level is kept (green; tap another to keep that one) and gets any form or meaning it lacks before the rest are deleted. A backup is saved and Undo restores everything.
+    <strong style="color:#EEE8D5">Maybe a different word</strong> groups share a spelling but not a meaning (عَيْنٌ “eye” / “spring”), so they start unticked.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px">
+    ${[["Cards now",r.before.cards,"#EEE8D5"],["To delete",del,"#F07A7A"],["To complete",fixSel.length,"#D9B45E"],["Cards after",after.cards,"#5FD3A0"]].map(([l,n,c])=>`<div style="background:var(--panel);border:1px solid rgba(217,180,94,.15);border-radius:10px;padding:10px 12px"><div style="font-size:10px;color:#8DB5A5;text-transform:uppercase;letter-spacing:.08em">${l}</div><div style="font-size:20px;font-weight:600;color:${c}">${n}</div></div>`).join("")}
+  </div>
+  ${r.before.scanned<r.before.cards?`<div style="font-size:11px;color:#D9B45E;padding:8px 12px;background:rgba(217,180,94,.06);border:1px solid rgba(217,180,94,.2);border-radius:8px;margin-bottom:12px;line-height:1.5">${r.before.cards-r.before.scanned} card${r.before.cards-r.before.scanned!==1?"s are":" is"} not scanned yet, so fragments with no other card (a plural-only card, say) can't be seen among them. Run the AI scan in Settings for a complete report.</div>`:""}
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+    ${[3,2,1].filter(c=>cnt(c)).map(c=>tabBtn(c,DUP_LABEL[c][0].replace(/^[^ ]+ /,""),cnt(c),DUP_LABEL[c][1])).join("")}
+    ${r.fixes.length?tabBtn("fix","Incomplete or fragment",r.fixes.length,"#D9B45E"):""}
+  </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
     <button class="btn2" onclick="dupTickAll(true)" style="font-size:11px;padding:6px 12px">Tick all in this tab</button>
     <button class="btn2" onclick="dupTickAll(false)" style="font-size:11px;padding:6px 12px">Untick all in this tab</button>
+    <button class="btn2" onclick="exportDeck()" style="font-size:11px;padding:6px 12px">Download a backup file</button>
   </div>
-  ${shown.map(card).join("")}
+  ${isFix?shown.map(f=>fixCard(f,r.fixes.indexOf(f))).join(""):shown.map(card).join("")}
   ${list.length>shown.length?`<button class="btn2" onclick="dupMore()" style="width:100%;margin-bottom:12px">Show ${Math.min(25,list.length-shown.length)} more</button>`:""}
   <div style="position:sticky;bottom:10px;display:flex;gap:8px;padding:10px;background:rgba(4,20,15,.92);border:1px solid rgba(217,180,94,.25);border-radius:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)">
-    <button class="btn1" onclick="applyDupReview()" ${sel.length?"":"disabled"} style="flex:1;justify-content:center;font-size:13px;padding:11px 14px">Delete ${del} duplicate${del!==1?"s":""} (${sel.length} group${sel.length!==1?"s":""})</button>
+    <button class="btn1" onclick="applyDupReview()" ${sel.length||fixSel.length?"":"disabled"} style="flex:1;justify-content:center;font-size:13px;padding:11px 14px">Apply: delete ${del}, complete ${fixSel.length}</button>
     <button class="btn2" onclick="dupCancel()" style="font-size:12px;padding:11px 16px">Cancel</button>
+  </div>`;
+}
+// After a run: the before/after counts, recounted from the deck itself.
+function rCleanupDone(){
+  const c=cleanupResult;
+  if(!c)return`<div style="text-align:center;padding:50px 0;color:#8DB5A5;font-size:13px">No cleanup has run in this session. <span style="cursor:pointer;text-decoration:underline" onclick="V('settings')">Settings →</span></div>`;
+  const a=computeAudit(); // recount now, not the figure saved at the end of the run
+  const clean=a.groups===0&&a.frag===0;
+  const left=[];
+  if(a.groups)left.push(`${a.groups} duplicate group${a.groups!==1?"s":""}${c.skippedGroups?` (you left ${c.skippedGroups} unticked)`:""}`);
+  if(a.frag)left.push(`${a.frag} fragment card${a.frag!==1?"s":""}`);
+  if(a.verbsBad)left.push(`${a.verbsBad} verb card${a.verbsBad!==1?"s":""} not in past · present · masdar order${a.scanned<a.cards?" (scan the rest of the deck to fix these)":""}`);
+  return`<div style="font-size:18px;font-weight:600;color:#D9B45E;margin-bottom:4px">Cleanup: verification</div>
+  <div style="font-size:12px;color:#8DB5A5;margin-bottom:14px;line-height:1.6">${c.removed} card${c.removed!==1?"s":""} deleted and ${c.edited} completed. These figures are recounted from your deck as it is now.</div>
+  <div style="padding:12px 14px;border-radius:12px;margin-bottom:14px;background:${clean?"rgba(95,211,160,.08)":"rgba(240,122,122,.07)"};border:1px solid ${clean?"rgba(95,211,160,.35)":"rgba(240,122,122,.3)"};font-size:13px;color:${clean?"#5FD3A0":"#F07A7A"};line-height:1.6">
+    ${clean?"✓ Audit: zero duplicate groups and zero fragment cards.":"Still left: "+left.join(" · ")}
+    ${a.maybe?`<div style="font-size:11px;color:#8DB5A5">${a.maybe} same-spelling group${a.maybe!==1?"s":""} with different meanings stay${a.maybe===1?"s":""} for you to judge.</div>`:""}
+    ${a.cards!==c.before.cards-c.removed?`<div style="font-size:11px;color:#F07A7A">Count check: expected ${c.before.cards-c.removed} cards, found ${a.cards}.</div>`:`<div style="font-size:11px;color:#8DB5A5">Count check: ${c.before.cards} − ${c.removed} = ${a.cards} ✓</div>`}
+  </div>
+  <div style="background:var(--panel);border:1px solid rgba(217,180,94,0.18);border-radius:12px;padding:14px 16px;margin-bottom:14px">${auditTableHtml(c.before,a)}</div>
+  <div style="background:var(--panel);border:1px solid rgba(217,180,94,0.18);border-radius:12px;padding:14px 16px;margin-bottom:14px">
+    <div style="font-size:10px;color:#8DB5A5;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Check known cases by name</div>
+    ${cleanupLookupHtml()}
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${a.groups||a.maybe?`<button class="btn1" onclick="startDupReview()" style="font-size:12px;padding:10px 16px">Review what's left</button>`:""}
+    <button class="btn2" onclick="undoCleanup()" style="font-size:12px;padding:10px 16px;color:#F07A7A;border-color:rgba(240,122,122,.35)">↩ Undo this cleanup</button>
+    <button class="btn2" onclick="V('settings')" style="font-size:12px;padding:10px 16px">Done</button>
   </div>`;
 }
 
@@ -1210,16 +1597,26 @@ function headMatch(a,b){
 
 // Split a freshly generated batch into what's new and what we already have,
 // also catching repeats inside the batch itself.
-function partitionNewCards(list){
+// opts.strict (words read from a text or image): match on the lemma via vetFind,
+// and when the card you own lacks a form the new entry has, add it to that card.
+let importFilled=[]; // [{id,before,after}] forms added to existing cards by the last extraction
+function partitionNewCards(list,opts){
+  const strict=!!(opts&&opts.strict);
   const pool=bw().slice();
-  const fresh=[],skipped=[];
+  const idx=strict?buildVetIndex(pool):null;
+  const fresh=[],skipped=[],filled=[];
   list.forEach(c=>{
     if(!c||!c.arabic||!c.arabic.trim())return;
-    const hit=findExistingWord(c,pool);
-    if(hit)skipped.push({card:c,existing:hit});
-    else{fresh.push(c);pool.push(c);} // add to pool so the batch self-dedupes
+    const hit=strict?vetFind(c,pool,idx):findExistingWord(c,pool);
+    if(hit){
+      skipped.push({card:c,existing:hit});
+      const own=strict&&uw.find(w=>w.id===hit.id);
+      const nx=own&&fillMissingForms(own,c);
+      if(nx){filled.push({id:own.id,before:own.arabic,after:nx,english:own.english});own.arabic=nx;hit.arabic=nx;}
+    }
+    else{fresh.push(c);pool.push(c);if(idx)vetIndexAdd(idx,c);} // add to pool so the batch self-dedupes
   });
-  return{fresh,skipped};
+  return{fresh,skipped,filled};
 }
 
 // ── Verb prepositions ──────────────────────────────────────────────
@@ -1856,7 +2253,7 @@ function R(){
     <div id="main"></div>
   </div>`;
   const m=document.getElementById("main");if(!m)return;
-  const map={home:rH,levels:rL,add:rA,apply:rApply,stats:rStats,poetry:rPoetry,root:rRoot,import:rI,settings:rSettings,"review-setup":rRS,review:rRV,"release-prompt":rReleasePrompt,"prep-review":rPrepReview,"dup-review":rDupReview,done:rD,"bonus-config":rBonusConfig,bonus:rBonus,"bonus-done":rBonusDone};
+  const map={home:rH,levels:rL,add:rA,apply:rApply,stats:rStats,poetry:rPoetry,root:rRoot,import:rI,settings:rSettings,"review-setup":rRS,review:rRV,"release-prompt":rReleasePrompt,"prep-review":rPrepReview,"dup-review":rDupReview,"cleanup-done":rCleanupDone,done:rD,"bonus-config":rBonusConfig,bonus:rBonus,"bonus-done":rBonusDone};
   m.innerHTML=(map[view]||rH)();
   // Refresh sync dot after every render — error/offline states must persist across re-renders
   setSyncDot(syncing);
@@ -2441,12 +2838,21 @@ function rABulkReview(){
 
   return`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
     <div style="font-size:15px;font-weight:600;color:#EEE8D5">${bulkCards.length} card${bulkCards.length!==1?"s":""} ready</div>
-    <button onclick="bulkCards=[];bulkExpanded.clear();bulkSkipped=[];R()" style="background:none;border:none;color:#8DB5A5;cursor:pointer;font-size:12px">${bulkSource==="import"?"← Back":"← Edit list"}</button>
+    <button onclick="bulkCards=[];bulkExpanded.clear();bulkSkipped=[];importFilled=[];R()" style="background:none;border:none;color:#8DB5A5;cursor:pointer;font-size:12px">${bulkSource==="import"?"← Back":"← Edit list"}</button>
   </div>
   <div style="font-size:11px;color:#8DB5A5;margin-bottom:16px;padding:8px 12px;background:rgba(217,180,94,0.06);border:1px solid rgba(217,180,94,0.15);border-radius:8px">
     Tap any card to expand and edit. Tap <strong style="color:#F07A7A">×</strong> to remove one. Cards default to <strong style="color:#F07A7A">L1 Queue</strong>.
   </div>
   ${cards}
+  ${!bulkCards.length&&bulkSource==="import"?`<div style="font-size:13px;color:#5FD3A0;padding:12px 14px;background:rgba(95,211,160,.07);border:1px solid rgba(95,211,160,.3);border-radius:10px">No new words: every word in this text is already in your collection.</div>`:""}
+  ${importFilled.length&&bulkSource==="import"?`<div style="margin-top:16px;background:rgba(95,211,160,0.04);border:1px solid rgba(95,211,160,0.2);border-radius:12px;padding:14px">
+    <div style="font-size:10px;color:#5FD3A0;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Missing forms added to cards you already have</div>
+    ${importFilled.map(f=>`<div style="padding:6px 0;border-top:1px solid rgba(255,255,255,0.04)">
+      <div style="font-family:'Amiri',serif;direction:rtl;text-align:right;font-size:15px;color:#8DB5A5">${f.before}</div>
+      <div style="font-family:'Amiri',serif;direction:rtl;text-align:right;font-size:16px;color:#5FD3A0">${f.after}</div>
+      <div style="font-size:10px;color:#5E8677">${f.english||""}</div>
+    </div>`).join("")}
+  </div>`:""}
   ${bulkSkipped.length?`<div style="margin-top:16px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:14px">
     <div style="font-size:10px;color:#8DB5A5;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Skipped — already in your deck</div>
     <div style="font-size:10px;color:#8DB5A5;margin-bottom:10px;line-height:1.5">If one of these is actually a different word, add it anyway.</div>
@@ -2465,8 +2871,8 @@ function rABulkReview(){
     </select>
   </div>
   <div style="display:flex;gap:10px;margin-top:4px">
-    <button class="btn1" onclick="confirmBulkCards()" style="flex:1;justify-content:center">Add ${bulkCards.length} Card${bulkCards.length!==1?"s":""}</button>
-    <button class="btn2" onclick="bulkCards=[];bulkExpanded.clear();bulkSkipped=[];R()">Discard All</button>
+    <button class="btn1" onclick="confirmBulkCards()" ${bulkCards.length?"":"disabled"} style="flex:1;justify-content:center">Add ${bulkCards.length} Card${bulkCards.length!==1?"s":""}</button>
+    <button class="btn2" onclick="bulkCards=[];bulkExpanded.clear();bulkSkipped=[];importFilled=[];R()">Discard All</button>
   </div>`;
 }
 
@@ -2540,13 +2946,15 @@ async function confirmBulkCards(){
   // Re-check at save time — the deck may have changed since generation, and
   // this also catches repeats within the pending list itself.
   const pool=bw().slice();
+  const strict=bulkSource==="import",idx=strict?buildVetIndex(pool):null;
   const toAdd=[];
   const skipped=[];
   bulkCards.forEach(c=>{
     if(!c.arabic||!c.arabic.trim()){skipped.push({arabic:c.arabic||"(empty)",reason:"empty"});return;}
-    const hit=c._forced?null:findExistingWord(c,pool);
+    const hit=c._forced?null:(strict?vetFind(c,pool,idx):findExistingWord(c,pool));
     if(hit){skipped.push({arabic:c.arabic,reason:"duplicate",of:hit.arabic});return;}
-    toAdd.push(c);pool.push(c);
+    delete c.seen;
+    toAdd.push(c);pool.push(c);if(idx)vetIndexAdd(idx,c);
   });
   console.log(`[bulk add] generated ${bulkCards.length}, adding ${toAdd.length}, skipping ${skipped.length}`);
   if(skipped.length)console.log("[bulk add] skipped:",skipped);
@@ -2581,6 +2989,7 @@ async function confirmBulkCards(){
   bulkCards=[];
   bulkExpanded.clear();
   bulkSkipped=[];
+  importFilled=[];
   if(from==="import")importImages=[]; // screenshots have served their purpose
   V("home");
 }
@@ -3291,10 +3700,15 @@ function importOptionsText(o){
     phrases:`Extract ONLY set phrases, idioms and common expressions (wordType "Phrase"). Do not return single words.`}[o.scope]||"");
   if(+o.max>0)L.push(`Return at most ${+o.max} entries: the most useful ones for a learner.`);
   L.push(o.diac==="none"?"Write Arabic without diacritics, as it appears in the text (no tashkeel).":"Include full diacritics (tashkeel) on every Arabic word.");
-  L.push({three:`For verbs use "past · present · masdar" (leave the masdar out if the dialect does not normally use one).`,
-    two:`For verbs use "past · present" only, with no masdar.`,
-    one:`For verbs give only the past tense (3rd-person masculine singular).`}[o.verbs]);
-  L.push(o.plural?`For nouns include the plural as "singular · plural" when you know it.`:`Give nouns in the singular only, with no plural.`);
+  // One word = one card: every entry is the dictionary form, written complete.
+  L.push(`ONE ENTRY PER DICTIONARY WORD. Gender, number and conjugation never make a separate entry.
+- Write every word in its dictionary form, even when the text shows a different form.
+- Nouns, adjectives and participles (ism fa'il / ism maf'ul): masculine singular, indefinite, with no article and no attached pronoun or conjunction, written "singular · plural". The plural is required whenever the word has one.
+- Verbs: always "past · present · masdar" in that order, all three, 3rd person masculine singular. The same for dialect verbs (give the masdar the dialect uses, or the MSA one).
+- Never return a plural, a feminine form or a conjugated verb as its own entry, and never a partial entry (plural only, one gender only, present tense only).
+- If several forms in the text share one dictionary form, return that word once.
+- A masdar used as a noun in the text may have its own entry, because its meaning can differ from the verb's.
+- Add "seen": the word exactly as it appears in the text.`);
   L.push(o.gloss==="notes"?`In "english" give the meaning plus a short usage note in parentheses (register, region, or how it differs from MSA).`:`Keep "english" to a short, plain gloss.`);
   if(o.msa)L.push(`When a word differs from its MSA equivalent, add the MSA word at the end of "english" as "(MSA: …)" in Arabic script with diacritics.`);
   if(o.translit)L.push(`Add a simple Latin transliteration at the end of "english" in square brackets, e.g. "to want [ʿāyiz]".`);
@@ -3313,9 +3727,8 @@ function importSettingsHtml(){
       ${fld("What to pull out",sel("scope",[["all","Everything worth learning"],["words","Single words only"],["phrases","Phrases &amp; expressions only"]]))}
       ${fld("Most words per extraction",sel("max",[["0","No limit"],["15","15"],["30","30"],["50","50"]]))}
       ${fld("Diacritics (tashkeel)",sel("diac",[["full","Full vowel marks"],["none","None — as written in the text"]]))}
-      ${fld("Verbs written as",sel("verbs",[["three","past · present · masdar"],["two","past · present"],["one","past only"]]))}
+      <div style="font-size:11px;color:#8DB5A5;line-height:1.5;margin-bottom:12px">Every word comes back in its dictionary form as one complete card: nouns as singular · plural, verbs as past · present · masdar. Words you already own in any form are left out.</div>
       ${fld("Meaning (English)",sel("gloss",[["short","Short gloss"],["notes","With a usage note (register, region)"]]))}
-      ${chk("plural","Include noun plurals")}
       ${chk("msa","Add the MSA equivalent to the meaning")}
       ${chk("translit","Add a transliteration to the meaning")}
     </details>
@@ -3329,12 +3742,12 @@ async function RI(){
   if(!text&&!hasImages){toast("Add an image or paste some text first","#D9B45E");return;}
   const apiKey=(gLS(`mufradat-apikey-${CU.username}`)||'').replace(/^["']|["']$/g,'');
   if(!apiKey){toast("No API key. Add it in Settings →","#F07A7A");return;}
-  bulkCards=[];bulkExpanded.clear();bulkSkipped=[];ir=null; // clear any stale pending cards
+  bulkCards=[];bulkExpanded.clear();bulkSkipped=[];importFilled=[];ir=null; // clear any stale pending cards
   const btn=document.getElementById("ib");
   if(btn){btn.textContent=hasImages?"⏳ Reading image…":"⏳ Extracting…";btn.disabled=true;}
 
   const opts=impOpts();
-  const schema=`Return ONLY a valid JSON array, no markdown fences and no commentary. Each object: arabic, english, example (string or ""), wordType (Noun/Verb/Adjective/Adverb/Phrase/Preposition/Conjunction/Other), dialect (MSA/Darija/Shaami/Egyptian/Gulf/Other).
+  const schema=`Return ONLY a valid JSON array, no markdown fences and no commentary. Each object: arabic, english, example (string or ""), wordType (Noun/Verb/Adjective/Adverb/Phrase/Preposition/Conjunction/Other), dialect (MSA/Darija/Shaami/Egyptian/Gulf/Other), seen (the word as written in the text).
 
 ${importOptionsText(opts)}
 
@@ -3353,7 +3766,7 @@ ${VERB_PREP_RULES}`;
   try{
     const res=await fetch("https://tiny-sound-c8ff.jmorgansmith03.workers.dev",{method:"POST",
       headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01"},
-      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:hasImages?6000:3000, // each verb now also carries its prepositions
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:hasImages?8000:6000, // every entry carries its full forms, and each verb its prepositions
         messages:[{role:"user",content}]})});
     const data=await res.json();
     if(data.error){toast(data.error.message||"API error","#F07A7A");ir=null;}
@@ -3365,7 +3778,11 @@ ${VERB_PREP_RULES}`;
       // A dialect you chose is authoritative whenever the model returns nothing usable for it.
       if(opts.dialect!=="auto")list.forEach(c=>{if(c&&(!c.dialect||!DL.includes(c.dialect)||c.dialect==="Other"))c.dialect=opts.dialect;});
       // Filter against the deck AND against repeats inside this batch
-      const {fresh,skipped}=partitionNewCards(applyVerbPreps(list));
+      // Strict lemma vetting: a plural, feminine or conjugated form of a word you own
+      // is that word. Missing forms it brings are added to the card you have.
+      const {fresh,skipped,filled}=partitionNewCards(applyVerbPreps(list),{strict:true});
+      importFilled=filled;
+      if(filled.length){saveUW();saveProgressToDB();}
       bulkSource="import";
       bulkCards=fresh.map(c=>({...c,id:uid(),leitnerLevel:"V",nextReview:nrf("V")||Date.now(),createdAt:Date.now()}));
       bulkSkipped=skipped;
@@ -3387,7 +3804,7 @@ function rI(){
 
   // Extraction results go through the same editor as bulk add — expand to edit,
   // × to drop a word, and a level selector that defaults to L1 Queue.
-  if(bulkCards.length&&bulkSource==="import"){
+  if((bulkCards.length||bulkSkipped.length||importFilled.length)&&bulkSource==="import"){
     return`<div style="font-family:'Mirza','Amiri',serif;direction:rtl;font-size:26px;color:#D9B45E;text-align:right;margin-bottom:6px">استيراد ذكي</div>
     <div style="font-size:12px;color:#8DB5A5;margin-bottom:16px;line-height:1.6">Review what was found — drop anything you don't want before adding.</div>
     ${rABulkReview()}`;
@@ -4064,15 +4481,9 @@ function rSettings(){
           </div>`;}).join("");
     })()}
   </div>
-  ${sh("Duplicates")}
+  ${sh("Duplicates &amp; cleanup")}
   <div style="background:var(--panel);border:1px solid rgba(217,180,94,0.18);border-radius:12px;padding:18px;margin-bottom:18px">
-    ${(()=>{const g=findDuplicateGroups();
-      const n=c=>g.filter(x=>x.conf===c).length,vault=g.filter(x=>x.words.some(w=>levelOf(w)==="V")).length;
-      return g.length
-        ?`<div style="font-size:11px;color:#8DB5A5;margin-bottom:12px;line-height:1.6">Found <strong style="color:#D9B45E">${g.length}</strong> group${g.length!==1?"s":""} of repeated cards: <strong style="color:#5FD3A0">${n(3)} identical</strong> · <strong style="color:#D9B45E">${n(2)} same word</strong> · <span style="color:#EEE8D5">${n(1)} maybe a different meaning</span>${vault?` — ${vault} involve${vault===1?"s":""} the Vault`:""}. You choose which card to keep in each group, and nothing is deleted until you confirm.</div>
-          <button class="btn2" onclick="startDupReview()" style="font-size:13px;padding:10px 20px">Review duplicates</button>`
-        :`<div style="font-size:11px;color:#8DB5A5;line-height:1.6">No duplicates found. Cards are compared by headword and meaning — a different case ending, the article, or a verb with and without its preposition all count as the same word, but words that differ only in their vowels (عِلْم / عَلَم) stay separate.</div>`;
-    })()}
+    ${cleanupSettingsHtml()}
   </div>
   ${sh("Account")}
   <div style="background:var(--panel);border:1px solid rgba(240,122,122,0.18);border-radius:12px;padding:18px">
