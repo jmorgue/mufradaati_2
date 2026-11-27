@@ -2,6 +2,10 @@
 (function(){
   "use strict";
   const reduced=()=>window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // One switch for scene movement (the push into the hall, card fade-in, lantern
+  // sway, answer effects). Set to false to keep everything still.
+  const SCENE_MOTION=true;
+  if(!SCENE_MOTION)document.documentElement.classList.add("no-scene-motion");
 
   // ── the bab: fold the leaves open, then hand over to the existing review setup ──
   window.enterBab=function(el){
@@ -10,10 +14,9 @@
     setTimeout(()=>{ORS();setTimeout(()=>el.classList.remove("open"),900);},reduced()?0:800);
   };
 
-  // ── medina: shared <defs> are fetched once; scene art is parsed once and cloned per card ──
-  fetch("medina-defs.html").then(r=>r.text()).then(t=>{
-    if(!document.getElementById("medina-defs"))document.body.insertAdjacentHTML("afterbegin",t);
-  }).catch(()=>{});
+  // ── review scene: the madrasa photo is plain markup now; the old drawn alley
+  // (medina.js / medina-defs.html) is no longer loaded. This only marks
+  // the page as being in the scene and replays the push on a new card. ──
   const cache={};let lastKey=null;
   function hydrateMedina(){
     document.querySelectorAll(".m-world[data-mv]").forEach(el=>{
@@ -25,12 +28,23 @@
     const med=document.querySelector(".medina");
     document.body.classList.toggle("medina-mode",!!med);
     if(!med){lastKey=null;return;}
+    fitLawh(med);
     if(med.dataset.key!==lastKey){
       lastKey=med.dataset.key;
       med.classList.add("m-enter");setTimeout(()=>med.classList.remove("m-enter"),1300);
     }
   }
   window.hydrateMedina=hydrateMedina;
+
+  // The lawh's writing panel is small. Cards keep their normal text size; only a
+  // card whose text would run past the panel is scaled down, just enough to fit
+  // (never below 85%), so nothing is ever cut off.
+  function fitLawh(root){
+    root.querySelectorAll(".lawh-txt").forEach(t=>{
+      const kids=[...t.children];kids.forEach(k=>k.style.zoom="");
+      for(let z=.97;t.scrollHeight>t.clientHeight+1&&z>=.85;z-=.03)kids.forEach(k=>k.style.zoom=z.toFixed(2));
+    });
+  }
 
   // every render of the app goes through R(); layer the scene on top of it
   const baseR=window.R;
@@ -130,7 +144,6 @@
   let rs;addEventListener("resize",()=>{clearTimeout(rs);rs=setTimeout(()=>refreshStars(true),200);});
 
   // ── answer feedback: lanterns flare (right) or gutter (missed), card lifts or swings back ──
-  let fxBusy=false;
   function spawnSparks(med){
     const layer=med.querySelector(".fx-layer");if(!layer)return;
     const mr=med.getBoundingClientRect();
@@ -145,15 +158,18 @@
       }
     });
   }
+  // Answer first, effect second: the next card is shown at once, and the
+  // feedback plays on the scene around it (never on the lawh or its outline).
   function fxPlay(kind,cb){
+    cb();
     const med=document.querySelector(".medina");
-    if(!med||reduced()){cb();return;}
-    if(fxBusy)return;fxBusy=true;
-    med.classList.add(kind==="correct"?"fx-good":"fx-bad");
+    if(!med||reduced()||!SCENE_MOTION)return;
+    const cls=kind==="correct"?"fx-good":"fx-bad";
+    med.classList.add(cls);
     if(kind==="correct")spawnSparks(med);
-    setTimeout(()=>{fxBusy=false;cb();},kind==="correct"?740:900);
+    setTimeout(()=>med.classList.remove(cls),kind==="correct"?740:900);
   }
-  // the same ratings as before — the animation just plays first
+  // the same ratings as before — the effect plays after the answer is saved
   const baseRC=window.RC;
   window.RC=function(a){
     if(a==="hard")return baseRC(a);

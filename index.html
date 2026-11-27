@@ -115,7 +115,6 @@ nav .nb{white-space:nowrap;}
 @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
 </style>
 <script src="art.js"></script>
-<script src="medina.js" defer></script>
 <script src="visuals.js" defer></script>
 <script src="stats.js" defer></script>
 <script src="poetry.js" defer></script>
@@ -2371,7 +2370,7 @@ function rH(){
     babText=`<div style="font-size:13px;color:#D9B45E;margin-bottom:6px">Session in progress</div><div class="bab-cap" style="margin-top:0">Tap the door to walk back in</div>`;
   } else if(dn.length){
     babCls=doneToday?"ajar":"";
-    babText=`<div><span style="color:#F0D48A;font-weight:700;font-size:34px">${dn.length}</span><span style="font-size:13px;color:#8DB5A5;margin-left:8px">word${dn.length!==1?"s":""} to review</span></div><div class="bab-cap">Tap the door to enter the medina</div>`;
+    babText=`<div><span style="color:#F0D48A;font-weight:700;font-size:34px">${dn.length}</span><span style="font-size:13px;color:#8DB5A5;margin-left:8px">word${dn.length!==1?"s":""} to review</span></div><div class="bab-cap">Tap the door to enter the madrasa</div>`;
   } else {
     // Nothing is due today. You can still study: the door stays usable (dimmed)
     // and opens Review Setup with every level that has words left selected.
@@ -3265,8 +3264,11 @@ function rRV(){
   // Verbs now carry their prepositions too, so the Arabic line can get long —
   // step the size down with length (letters only, diacritics don't take room).
   const alen=[...(arT(card)||"")].filter(c=>!/[ً-ٰٟ]/.test(c)).length;
-  const arSize=isLatin(card)?38:(alen>38?28:alen>28?34:alen>20?40:50);
-  const arStyle=`${arS(card)}font-size:${arSize}px;text-align:center;line-height:1.5;color:#F0D48A`;
+  // sized for the lawh's writing panel (narrower than the old arch card)
+  const arSize=isLatin(card)?26:(alen>38?21:alen>28?24:alen>20?28:alen>10?34:40);
+  const arStyle=`${arS(card)}font-size:${arSize}px;text-align:center;line-height:1.6`;
+  const enLen=(card.english||"").length, enSize=enLen>48?14:enLen>28?16:enLen>16?18:21;
+  const dia=String(card.dialect||"").replace(/"/g,"");
   const btns=fl?`<div style="font-size:11px;color:#8DB5A5;text-align:center;margin-bottom:8px;text-shadow:0 1px 8px #000">Currently <span style="color:${lv.c};font-weight:600">${lv.l}</span></div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
       <button class="rb glass bad" onclick="RC('again')"><div>Again <span class="hint-key" style="opacity:.5;font-weight:400">[J]</span></div><div style="font-size:10px;opacity:.65;margin-top:2px;font-weight:400">→ ${lvi(ad).l}</div></button>
@@ -3283,22 +3285,22 @@ function rRV(){
     <span style="font-size:10px;background:rgba(${rgb(lv.c)},0.13);color:${lv.c};padding:3px 11px;border-radius:20px">${lv.l}</span>
     <span style="font-size:10px;background:rgba(255,255,255,.05);color:#8DB5A5;padding:3px 11px;border-radius:20px">${dl(card.dialect)}</span>
   </div>
-  <div class="medina" data-key="${stepIdx}-${ri}"><div class="m-world" data-mv="${(ri+stepIdx*2)%3}"></div><div class="fx-layer"></div>
-  <div class="hang"><div class="pend" style="animation-delay:-${(Date.now()/1000%7).toFixed(2)}s"><div class="rope"></div>
+  <div class="medina" data-key="${stepIdx}-${ri}"><div class="m-world"><div class="m-photo" role="img" aria-label="A madrasa library: carved arches, tiled pillars and bookshelves"></div></div><div class="fx-layer"></div>
+  <div class="hang"><div class="pend">
   <div class="fw" onclick="if(!fl)FC()">
     <div class="fi${fl?" fl":""}">
-      <div class="ff">
-        <div style="font-size:10px;color:#8DB5A5;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px">${iae?"What does this mean?":"How do you write this?"}</div>
-        ${iae?`<div style="${arStyle}">${ft}</div>`:`<div style="font-size:24px;font-weight:600;color:#EEE8D5;text-align:center">${ft}</div>`}
-        <div style="position:absolute;bottom:12px;font-size:10px;color:#8DB5A5;opacity:.4">tap to reveal</div>
-      </div>
-      <div class="ff fb">
-        <div style="font-size:10px;color:#D9B45E;letter-spacing:.1em;text-transform:uppercase;opacity:.65;margin-bottom:6px">Answer</div>
-        ${!iae?`<div style="${arStyle}">${bt}</div>`:`<div style="font-size:22px;font-weight:600;color:#EEE8D5;text-align:center">${bt}</div>`}
-        ${card.example?`<div style="${arS(card)}font-size:11px;color:#8DB5A5;font-style:italic;text-align:center;max-width:280px;line-height:1.6;margin-top:8px">"${arT(card,"example")}"</div>`:""}
-      </div>
+      <div class="ff lawh" data-dia="${dia}"><img class="lawh-img" src="lawh.png" alt="" draggable="false"><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
+        <div class="lawh-lbl">${iae?"What does this mean?":"How do you write this?"}</div>
+        ${iae?`<div class="lawh-ar" style="${arStyle}">${ft}</div>`:`<div class="lawh-en" style="font-size:${enSize}px">${ft}</div>`}
+      </div></div>
+      <div class="ff fb lawh" data-dia="${dia}"><img class="lawh-img" src="lawh.png" alt="" draggable="false"><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
+        <div class="lawh-lbl" style="margin-bottom:6px">Answer</div>
+        ${!iae?`<div class="lawh-ar" style="${arStyle}">${bt}</div>`:`<div class="lawh-en" style="font-size:${enSize}px">${bt}</div>`}
+        ${card.example?`<div class="lawh-ex" style="${arS(card)}">"${arT(card,"example")}"</div>`:""}
+      </div></div>
     </div>
   </div>
+  <div class="lawh-floor" aria-hidden="true"></div>
   </div></div>
   <div class="medina-actions">${btns}</div></div>`;
 }

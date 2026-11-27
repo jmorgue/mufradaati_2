@@ -134,17 +134,10 @@ button[style*="border:1px solid"]:not(.btn1):not(.nb):not(.rb){box-shadow:inset 
   -webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0,#000 13%,#000 87%,transparent 100%),linear-gradient(to bottom,transparent 0,#000 6%,#000 100%);mask-composite:intersect;}
 .m-lan{position:absolute;transform-origin:50% 0;animation:sway 5.5s ease-in-out infinite,flick 3.1s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(255,214,120,0.8));pointer-events:none;z-index:2;}
 .hang{position:absolute;top:58px;left:0;right:0;display:flex;justify-content:center;z-index:3;pointer-events:none;}
-.pend{width:min(272px,80vw);transform-origin:50% 0;animation:pend 7s ease-in-out infinite;pointer-events:auto;}
+.pend{width:min(272px,80vw);pointer-events:auto;}
 @keyframes pend{0%,100%{transform:rotate(-1.1deg);}50%{transform:rotate(1.1deg);}}
 .rope{position:relative;width:5px;height:112px;margin:0 auto;border-radius:3px;background:repeating-linear-gradient(135deg,#F6DC96 0 3px,#8A6420 3px 6px);box-shadow:0 0 8px rgba(240,212,138,0.55);}
 .rope::after{content:'';position:absolute;bottom:-6px;left:50%;width:16px;height:16px;margin-left:-8px;border:2.5px solid #F0D48A;border-radius:50%;background:#0A2A20;box-shadow:0 0 10px rgba(240,212,138,0.6);}
-.fw{perspective:1400px;width:100%;height:368px;margin:0 auto;cursor:pointer;}
-.ff{border-radius:136px 136px 24px 24px;padding:72px 24px 24px;background:linear-gradient(165deg,#12493A,#082219)!important;border:2px solid rgba(240,212,138,0.75);
-  box-shadow:0 0 34px rgba(230,195,110,0.28),0 14px 44px rgba(0,0,0,.55),inset 0 0 40px rgba(0,0,0,0.25);}
-.ff::before{content:'';position:absolute;top:11px;left:50%;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);background:#F0D48A;border-radius:2px;box-shadow:0 0 10px rgba(240,212,138,0.8);height:11px;border-radius:2px;}
-.ff::after{content:'';position:absolute;inset:9px;border:1px solid rgba(240,212,138,0.38);border-radius:127px 127px 16px 16px;pointer-events:none;}
-.fb{background:linear-gradient(160deg,#175640,#0A2A20)!important;overflow-y:auto;justify-content:flex-start;padding-top:76px;scrollbar-width:none;}
-.fb::-webkit-scrollbar{display:none;}
 .ff .ar{max-width:100%;overflow-wrap:anywhere;}
 .card-back-english{font-size:23px;font-weight:400;margin-bottom:8px;}
 .card-back-example{font-size:19px;line-height:1.7;max-width:100%;overflow-wrap:anywhere;text-wrap:balance;margin-bottom:4px;}
@@ -162,20 +155,17 @@ button[style*="border:1px solid"]:not(.btn1):not(.nb):not(.rb){box-shadow:inset 
 .rope{height:calc(112px * var(--ms));}
 .m-enter .m-world{animation:stepin .62s cubic-bezier(.2,.7,.2,1);}
 @keyframes stepin{from{transform:scale(calc(var(--ms) * 1.1));opacity:.7;}to{transform:scale(var(--ms));opacity:1;}}
-.m-enter .pend{animation:drop .55s cubic-bezier(.2,.8,.3,1),pend 7s ease-in-out .55s infinite;}
 @keyframes drop{from{transform:translateY(-36px);opacity:0;}to{transform:none;opacity:1;}}
 .fx-layer{position:absolute;inset:0;pointer-events:none;z-index:6;}
 .spark{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:radial-gradient(circle,#FFF6D2,#F0D48A 55%,transparent 72%);box-shadow:0 0 9px #F0D48A;animation:spark .95s ease-out forwards;}
 @keyframes spark{0%{opacity:1;transform:translate(0,0) scale(1);}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3);}}
 .fx-good .m-lan{animation:flare .74s ease-out!important;}
 @keyframes flare{0%{filter:drop-shadow(0 0 8px rgba(255,214,120,.8));transform:scale(1);}35%{filter:drop-shadow(0 0 30px rgba(255,236,170,1)) brightness(1.55);transform:scale(1.14);}100%{filter:drop-shadow(0 0 8px rgba(255,214,120,.8));transform:scale(1);}}
-.fx-good .pend{animation:lift .74s ease-in forwards!important;}
 @keyframes lift{0%{transform:translateY(0);opacity:1;filter:brightness(1);}35%{filter:brightness(1.35);}100%{transform:translateY(-28px);opacity:0;}}
 /* Wrong: the mirror of "flare" — lanterns fade down smoothly (no flicker)
    while the next card comes in, instead of snapping bright-to-dim. */
 .fx-bad .m-lan{animation:dim .9s ease-out forwards!important;}
 @keyframes dim{0%{filter:drop-shadow(0 0 8px rgba(255,214,120,.8));opacity:1;}100%{filter:drop-shadow(0 0 1px rgba(255,214,120,.15));opacity:.22;}}
-.fx-bad .pend{animation:swingback .66s ease-out!important;}
 @keyframes swingback{0%{transform:rotate(0);}22%{transform:rotate(-8deg);}50%{transform:rotate(5deg);}75%{transform:rotate(-2deg);}100%{transform:rotate(0);}}
 .fx-bad .m-world{filter:brightness(.72);transition:filter .7s ease-out;}
 @media(prefers-reduced-motion:reduce){.m-enter .m-world,.m-enter .pend{animation:none!important;}}
@@ -191,17 +181,9 @@ button[style*="border:1px solid"]:not(.btn1):not(.nb):not(.rb){box-shadow:inset 
 .medina-actions .rb{background-color:transparent!important;padding:10px 6px;}
 
 /* ── card tweaks for the arch card (my markup) ── */
-.ff [style*="position:absolute"]{display:none;}
-.ff div,.fb div{max-width:100%;overflow-wrap:anywhere;}
-.fb [style*="italic"]{max-width:100%!important;text-wrap:balance;font-size:14px!important;line-height:1.6!important;}
-.ff,.fb{align-items:center;}
 .rb.glass.hard{border-color:rgba(238,232,213,.4)!important;}
 @media(max-width:640px){
   .pend{width:min(304px,86vw);}
-  .fw{height:400px;}
-  .ff{border-radius:152px 152px 24px 24px;padding:80px 26px 26px;}
-  .ff::after{border-radius:143px 143px 16px 16px;}
-  .fb{padding-top:84px;}
 }
 /* room under the hanging card for the hint / rating buttons */
 .medina{height:clamp(700px,calc(100vh - 190px),760px);}
@@ -244,3 +226,118 @@ button[onclick="gradeBonusCard(true)"]{border-color:rgba(95,211,160,.55)!importa
 /* door with nothing due today: dimmed but still usable (the shut door is for "nothing to study at all") */
 .bab.dim{filter:grayscale(.45) brightness(.78) drop-shadow(0 6px 16px rgba(0,0,0,.5));}
 .bab.dim:hover{filter:grayscale(0) brightness(1) drop-shadow(0 6px 16px rgba(0,0,0,.5));}
+
+/* ═══ the arch card ═══ */
+.fw{perspective:1400px;width:100%;height:368px;margin:0 auto;cursor:pointer;}
+.ff{border-radius:136px 136px 24px 24px;padding:72px 24px 24px;background:linear-gradient(165deg,#12493A,#082219)!important;border:2px solid rgba(240,212,138,0.75);
+  box-shadow:0 0 34px rgba(230,195,110,0.28),0 14px 44px rgba(0,0,0,.55),inset 0 0 40px rgba(0,0,0,0.25);}
+.ff::before{content:'';position:absolute;top:11px;left:50%;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);background:#F0D48A;border-radius:2px;box-shadow:0 0 10px rgba(240,212,138,0.8);}
+.ff::after{content:'';position:absolute;inset:9px;border:1px solid rgba(240,212,138,0.38);border-radius:127px 127px 16px 16px;pointer-events:none;}
+.fb{background:linear-gradient(160deg,#175640,#0A2A20)!important;overflow-y:auto;justify-content:flex-start;padding-top:76px;scrollbar-width:none;}
+.fb::-webkit-scrollbar{display:none;}
+.ff [style*="position:absolute"]{display:none;}
+.ff div,.fb div{max-width:100%;overflow-wrap:anywhere;}
+.fb [style*="italic"]{max-width:100%!important;text-wrap:balance;font-size:14px!important;line-height:1.6!important;}
+.ff,.fb{align-items:center;}
+@media(max-width:640px){
+  .fw{height:400px;}
+  .ff{border-radius:152px 152px 24px 24px;padding:80px 26px 26px;}
+  .ff::after{border-radius:143px 143px 16px 16px;}
+  .fb{padding-top:84px;}
+}
+
+/* Dialect colours.
+   These lines are the ONLY place the dialect colours are set; keys are the
+   stored card.dialect values. Used to paint the lawh's crown; Fusha and any other
+   value (Other, empty) leave the crown its own white. */
+.ff[data-dia="Darija"]  {--dia:#A2443B;}   /* madder red */
+.ff[data-dia="Shaami"]  {--dia:#2F4E86;}   /* indigo */
+.ff[data-dia="Egyptian"]{--dia:#74A04F;}   /* light olive green, shown as Masri */
+.ff[data-dia="MSA"]     {--dia:transparent;} /* Fusha: the crown keeps its own white paint (al-lahja al-bayda) */
+.ff[data-dia="Gulf"]    {--dia:#E3A21E;}   /* saffron yellow, Khaliji */
+/* (the old arch card used these as its border colour; the lawh shows no outline) */
+
+/* a new card fades in; it never moves while it is being read */
+.m-enter .pend{animation:cardin .3s ease-out;}
+@keyframes cardin{from{opacity:0;}to{opacity:1;}}
+@media(prefers-reduced-motion:reduce){.m-enter .pend{animation:none!important;}}
+/* one switch for scene movement: set SCENE_MOTION=false in visuals.js */
+html.no-scene-motion .m-world,html.no-scene-motion .m-enter .pend,html.no-scene-motion .m-lan{animation:none!important;}
+
+/* ═══ the madrasa: a real photograph behind the review card ═══ */
+/* The photo replaces the drawn alley. It stays a photo: no redrawing, no filters
+   beyond a soft fade at the top and a gentle shade at the bottom for the buttons. */
+.m-world{transform:none;}
+.m-photo{position:absolute;inset:-2%;background:#2A2118 url("madrasa.jpg") 54% 38%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 9%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 9%,#000 100%);}
+.medina::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;z-index:3;
+  background:linear-gradient(to bottom,rgba(10,8,5,0),rgba(10,8,5,.62));}
+.medina-actions{z-index:5;}
+/* slow push toward the central arch when a new card comes in */
+.m-enter .m-world{animation:pushin 1.6s cubic-bezier(.25,.6,.3,1);}
+@keyframes pushin{from{transform:scale(.965);}to{transform:scale(1);}}
+.fx-bad .m-world{filter:brightness(.82);}
+@media(prefers-reduced-motion:reduce){.m-enter .m-world{animation:none!important;}}
+/* phones: the card covers the middle of the hall, so slide the view right
+   until the bookshelves show beside and below it (the arch stays at the left edge) */
+@media(max-width:520px){.m-photo{background-position:86% 38%;}}
+/* no rope: the card stands in the hall, a little below the top of the scene */
+.hang{top:calc(96px * var(--ms));}
+
+/* ═══ the lawh: the photographed board is the card ═══ */
+.pend{width:min(290px,72vw);}
+.fw{height:auto!important;aspect-ratio:533/873;}
+.ff.lawh{padding:0;border:none!important;border-radius:0;background:none!important;box-shadow:none;overflow:visible;display:block;
+  -webkit-backdrop-filter:none;backdrop-filter:none;}
+.ff.lawh::before,.ff.lawh::after{content:none;}
+/* the board itself */
+.lawh-img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;}
+/* text sits in the white writing panel, in black ink */
+.lawh-txt{position:absolute;top:30%;bottom:14.5%;left:23.5%;right:23.5%;display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  text-align:center;color:#17110A;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:2px 0;}
+.lawh-txt::-webkit-scrollbar{display:none;}
+.lawh-txt>*{max-width:100%;overflow-wrap:anywhere;}
+.lawh-lbl{font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4A3A28;margin-bottom:10px;line-height:1.4;}
+.lawh-ar{color:#120C06;padding:.12em 0;}
+.lawh-en{font-weight:600;color:#17110A;line-height:1.3;}
+.lawh-ex{font-size:12px!important;line-height:1.6!important;color:#2E2316;font-style:italic;text-wrap:balance;margin-top:8px;}
+.fb.lawh{transform:rotateY(180deg);}
+
+/* ── seat the lawh in the hall: same light, same warmth, a soft shadow on the floor ── */
+/* colour grade first (studio-white → warm low light), then the dialect rim, then the shadow */
+.lawh-img{filter:brightness(.95) contrast(.9) saturate(1.05)
+  drop-shadow(0 2px 3px rgba(20,11,3,.45)) drop-shadow(7px 4px 16px rgba(30,17,5,.42));}
+/* the room's light on the board: warm from the upper left, falling off to the lower right.
+   Clipped to the board's own shape so it never spills onto the scene. */
+.lawh-light{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 85% 60% at 22% 8%,rgba(255,214,150,.16),rgba(255,214,150,0) 70%),
+             linear-gradient(150deg,rgba(255,214,150,0) 40%,rgba(48,27,8,.22) 100%),
+             linear-gradient(rgba(214,168,104,.10),rgba(214,168,104,.10));  /* the hall's warm haze */
+  -webkit-mask:url("lawh.png") 0 0/100% 100% no-repeat;mask:url("lawh.png") 0 0/100% 100% no-repeat;}
+/* standing on the floor: a dark contact line where the foot meets the tiles,
+   fading into a soft pool of shadow cast back and to the right (light is upper left) */
+.lawh-floor{position:relative;width:118%;height:34px;margin:-17px 0 0 -6%;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse 46% 26% at 50% 50%,rgba(16,9,2,.62),rgba(16,9,2,0) 100%),
+             radial-gradient(ellipse 58% 50% at 60% 55%,rgba(24,13,4,.34),rgba(24,13,4,0) 100%);
+  filter:blur(1.5px);}
+
+/* ── keep the keyhole arch dead centre behind the lawh at every width ──
+   The arch's opening sits 53.9% across the photo, so the photo is placed with
+   that point on the centre line rather than cropped by percentage. */
+@media(min-width:521px){
+  .m-photo{inset:auto;top:-2%;left:50%;height:104%;aspect-ratio:1434/736;min-width:104%;
+    transform:translateX(-53.9%);background-position:53.9% 38%;}
+}
+/* the lawh stands further forward: lower in the frame, so more of the arch shows above it */
+.hang{top:calc(150px * var(--ms));}
+/* a smaller lawh (same proportions, same text sizes) so more of the doorway shows;
+   it moves down so its foot stays where it was, near the floor */
+.pend{width:min(264px,70vw);}
+.hang{top:calc(193px * var(--ms));}
+
+/* ── dialect: the lawh's crown ornament is painted in the dialect colour ──
+   lawh-crown.png is a mask of just the silver arch at the top of the board.
+   Multiplying the colour onto it keeps the paint's own shading and wear.
+   No dialect (or Gulf / Other) → no paint, the crown stays silver. */
+.lawh-crown{position:absolute;inset:0;pointer-events:none;background:var(--dia,transparent);mix-blend-mode:multiply;
+  -webkit-mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;}
