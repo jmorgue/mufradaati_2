@@ -341,3 +341,7 @@ html.no-scene-motion .m-world,html.no-scene-motion .m-enter .pend,html.no-scene-
    No dialect (or Gulf / Other) → no paint, the crown stays silver. */
 .lawh-crown{position:absolute;inset:0;pointer-events:none;background:var(--dia,transparent);mix-blend-mode:multiply;
   -webkit-mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;}
+/* the photo appears only once fully downloaded (see SCENE_IMAGES in visuals.js),
+   fading in over the warm fallback instead of painting in strip by strip */
+.m-photo{opacity:0;transition:opacity .6s ease-out;}
+html.scene-ready .m-photo{opacity:1;}

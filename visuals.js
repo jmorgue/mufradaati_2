@@ -7,6 +7,14 @@
   const SCENE_MOTION=true;
   if(!SCENE_MOTION)document.documentElement.classList.add("no-scene-motion");
 
+  // ── warm the review scene's images while Home is showing ──
+  // The library photo and the lawh are large and only requested once the review
+  // screen exists, so on a slow connection the hall used to paint in strip by
+  // strip. Fetch them up front; the photo fades in only once it is fully decoded.
+  const SCENE_IMAGES=["madrasa.jpg","lawh.png","lawh-crown.png"];
+  window.__sceneImgs=SCENE_IMAGES.map(src=>{const i=new Image();i.decoding="async";i.src=src;return i;});
+  window.__sceneImgs[0].decode().catch(()=>{}).then(()=>document.documentElement.classList.add("scene-ready"));
+
   // ── the bab: fold the leaves open, then hand over to the existing review setup ──
   window.enterBab=function(el){
     if(!el||el.classList.contains("shut")||el.classList.contains("open"))return;
