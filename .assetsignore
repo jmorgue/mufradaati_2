@@ -1,0 +1,23 @@
+# Files in this folder that must never be served as part of the site.
+# (wrangler.jsonc publishes the whole folder as static assets.)
+
+# tooling and config
+.git
+.claude
+.wrangler
+.dev.vars*
+.env*
+.gitignore
+.assetsignore
+wrangler.jsonc
+
+# design work and reference images (some are other people's photos)
+design-refs
+
+# side projects and leftovers kept in this folder
+jarvis
+ops-room.html
+theme-light.css
+
+# database setup notes
+poetry-setup.sql
