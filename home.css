@@ -147,3 +147,28 @@ body.home-mode .upd-bar{background:var(--mk-parch);color:var(--mk-ink);border-co
   .mk-case img{height:170px;}
 }
 @media(prefers-reduced-motion:reduce){.mk-leaf,.mk-grow{transition:none!important;}}
+
+/* ═══ sign-in: the courtyard behind a parchment card ═══ */
+body.auth-mode{background:#3a2a1a;color:var(--mk-ink);}
+body.auth-mode .sky,body.auth-mode #stars,body.auth-mode #stars2,body.auth-mode .orb,body.auth-mode .glow,
+body.auth-mode .skyline,body.auth-mode .hanger{display:none!important;}
+body.auth-mode::before{content:none;}
+body.auth-mode .auth-wrap{position:relative;z-index:1;background:linear-gradient(rgba(40,26,12,.18),rgba(40,26,12,.42)),url("court.jpg") 50% 45%/cover no-repeat;}
+body.auth-mode .auth-box{background:linear-gradient(#F8F1E2,#EEE2CA)!important;border:1.5px solid var(--mk-brass);
+  box-shadow:0 18px 50px rgba(30,18,6,.45),inset 0 1px 0 rgba(255,255,255,.7);-webkit-backdrop-filter:none;backdrop-filter:none;
+  font-family:"Amiri",Georgia,serif;}
+body.auth-mode .auth-box::after{border-color:rgba(169,137,79,.35);}
+body.auth-mode .auth-box [style*="Mirza"]{font-family:"Amiri",serif!important;font-weight:700;color:var(--mk-ink)!important;text-shadow:none;line-height:1.3!important;}
+body.auth-mode .auth-box [style*="letter-spacing:.2em"]{color:var(--mk-ink2)!important;font-size:13px!important;}
+body.auth-mode .auth-box [style*="background:rgba(255,255,255,.04)"]{background:rgba(90,56,32,.08)!important;}
+body.auth-mode .auth-tab{color:var(--mk-ink2);font-family:inherit;font-size:15px;min-height:44px;}
+body.auth-mode .auth-tab.act{background:var(--mk-cedar);color:#FBF3E4;box-shadow:none;}
+body.auth-mode .lbl{color:var(--mk-ink2);}
+body.auth-mode .inp{background:#FFFCF5;color:var(--mk-ink);border:1.5px solid rgba(169,137,79,.6);-webkit-backdrop-filter:none;backdrop-filter:none;}
+body.auth-mode .inp:focus{border-color:var(--mk-cedar);outline:none;}
+body.auth-mode .inp::placeholder{color:#9C8B74;}
+body.auth-mode .auth-box [style*="color:#5E8677"]{color:var(--mk-ink2)!important;}
+body.auth-mode .auth-box a{color:var(--mk-cedar)!important;}
+body.auth-mode #auth-err{color:#A3332E!important;}
+body.auth-mode .btn1{background:linear-gradient(#64412A,#4E3019);color:#FBF3E4;border:1.5px solid #C9A86A;box-shadow:0 4px 14px rgba(30,15,5,.3);
+  font-family:inherit;font-size:17px;min-height:48px;}

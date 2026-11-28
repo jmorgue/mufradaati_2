@@ -71,6 +71,9 @@
   function afterRender(){
     const home=!!document.querySelector(".mk-home");
     document.body.classList.toggle("home-mode",home);
+    document.body.classList.toggle("auth-mode",!!document.querySelector(".auth-wrap"));
+    // every other signed-in screen gets the parchment skin (skin.css); the review hall keeps its photo
+    document.body.classList.toggle("mk-skin",!home&&!document.querySelector(".auth-wrap")&&!document.body.classList.contains("medina-mode"));
     if(!home)return;
     layout();fitCounts();
     const bg=document.querySelector(".mk-bg");

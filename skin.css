@@ -1,0 +1,95 @@
+/* ═══ Maktabti skin for every other screen (Levels, Add, Apply, Stats, Poetry,
+   Root, Import, Settings, pre-session, done, drills…) ═══
+   Applies under body.mk-skin, which home.js sets on any screen that is not the
+   home courtyard (own design) or the review hall (library photo). Most screens
+   colour their elements inline, so the common inline colours are remapped here
+   to the madrasa palette: warm plaster, parchment panels, ink text, cedar
+   buttons, brass edges. App behaviour is untouched. */
+body.mk-skin{background:#E9DECB;color:var(--mk-ink);font-family:"Amiri",Georgia,"Times New Roman",serif;}
+body.mk-skin .sky,body.mk-skin #stars,body.mk-skin #stars2,body.mk-skin .orb,body.mk-skin .glow,
+body.mk-skin .skyline,body.mk-skin .hanger{display:none!important;}
+body.mk-skin::before{content:none;}
+body.mk-skin input,body.mk-skin select,body.mk-skin textarea,body.mk-skin button{font-family:inherit;}
+
+/* navigation (same as on Home) */
+body.mk-skin nav{border-bottom-color:rgba(90,56,32,.18);}
+body.mk-skin nav>div:first-child span:first-child{color:var(--mk-cedar)!important;font-family:"Amiri",serif!important;font-weight:700;}
+body.mk-skin nav>div:first-child span:last-child{color:var(--mk-ink2)!important;}
+body.mk-skin nav .nb{color:var(--mk-ink2)!important;}
+body.mk-skin nav .nb.act{background:rgba(90,56,32,.12)!important;color:var(--mk-cedar2)!important;border-color:transparent!important;box-shadow:none;}
+
+/* panels, rows, cards */
+body.mk-skin [style*="background:var(--panel)"],body.mk-skin [style*="background-color:var(--panel)"],
+body.mk-skin .wr,body.mk-skin .tr,body.mk-skin .bx{
+  background:#FBF5E9!important;border-color:rgba(169,137,79,.45)!important;
+  box-shadow:0 2px 8px rgba(60,38,16,.10)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+body.mk-skin .bx:not(.q)::before,body.mk-skin .bx:not(.q)::after{content:none;}
+body.mk-skin .bx .bxc{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;
+  color:var(--mk-cedar)!important;filter:none!important;text-shadow:none!important;}
+body.mk-skin .toast{background:#FBF5E9!important;color:var(--mk-ink);border:1px solid var(--mk-brass);box-shadow:0 6px 20px rgba(40,25,10,.25);}
+
+/* headings, labels, rules */
+body.mk-skin [style*="Mirza"]{font-family:"Amiri",serif!important;font-weight:700;color:var(--mk-ink)!important;text-shadow:none!important;}
+body.mk-skin .sh{color:var(--mk-cedar);}
+body.mk-skin .sl{background:linear-gradient(90deg,rgba(169,137,79,.5),transparent);}
+body.mk-skin .lbl{color:var(--mk-ink2);}
+
+/* inputs */
+body.mk-skin .inp,body.mk-skin select,body.mk-skin textarea{background:#FFFCF5!important;color:var(--mk-ink)!important;
+  border:1.5px solid rgba(169,137,79,.55)!important;-webkit-backdrop-filter:none;backdrop-filter:none;}
+body.mk-skin .inp:focus,body.mk-skin textarea:focus{border-color:var(--mk-cedar)!important;outline:none;}
+body.mk-skin ::placeholder{color:#9C8B74!important;}
+body.mk-skin select option{background:#FFFCF5;color:var(--mk-ink);}
+
+/* buttons */
+body.mk-skin .btn1{background:linear-gradient(#64412A,#4E3019)!important;color:#FBF3E4!important;border:1.5px solid #C9A86A;box-shadow:0 3px 10px rgba(30,15,5,.25);}
+body.mk-skin .btn1:disabled{background:#B9AA94!important;color:#F4ECDD!important;border-color:#B9AA94;box-shadow:none;}
+body.mk-skin .btn2{background:#FBF5E9!important;color:var(--mk-cedar2)!important;border:1.5px solid rgba(90,56,32,.45)!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;}
+body.mk-skin button[style*="border:1px solid"]:not(.btn1):not(.nb):not(.rb){box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+body.mk-skin .tb{color:var(--mk-ink2)!important;border-color:rgba(169,137,79,.45)!important;}
+body.mk-skin .nb{color:var(--mk-ink2);}
+body.mk-skin .nb.act,body.mk-skin .tb.act{background:var(--mk-cedar)!important;color:#FBF3E4!important;border-color:var(--mk-cedar)!important;box-shadow:none;}
+body.mk-skin .pb{background:rgba(90,56,32,.12);}
+body.mk-skin .pf{background:linear-gradient(90deg,#8A6420,#B98A2E);}
+body.mk-skin .tp{background:rgba(90,56,32,.18)!important;}
+body.mk-skin .upd-bar{background:var(--mk-parch);color:var(--mk-ink);border-color:var(--mk-brass);}
+
+/* inline text colours used across the screens */
+body.mk-skin [style^="color:#8DB5A5"],body.mk-skin [style*=";color:#8DB5A5"],body.mk-skin [style*="; color:#8DB5A5"]{color:var(--mk-ink2)!important;}
+body.mk-skin [style^="color:#5E8677"],body.mk-skin [style*=";color:#5E8677"],body.mk-skin [style*="; color:#5E8677"]{color:#7A6852!important;}
+body.mk-skin [style^="color:#EEE8D5"],body.mk-skin [style*=";color:#EEE8D5"],body.mk-skin [style*="; color:#EEE8D5"]{color:var(--mk-ink)!important;}
+body.mk-skin [style^="color:#D9B45E"],body.mk-skin [style*=";color:#D9B45E"],body.mk-skin [style*="; color:#D9B45E"],
+body.mk-skin [style^="color:#F0D48A"],body.mk-skin [style*=";color:#F0D48A"],body.mk-skin [style*="; color:#F0D48A"],
+body.mk-skin [style*="color:rgba(240,212,138"],body.mk-skin [style*="color:rgba(217,180,94"]{color:#7A4F1E!important;}
+body.mk-skin [style^="color:#F07A7A"],body.mk-skin [style*=";color:#F07A7A"],body.mk-skin [style*="; color:#F07A7A"],
+body.mk-skin [style*="color:rgba(240,122,122"]{color:#A3332E!important;}
+body.mk-skin [style^="color:#5FD3A0"],body.mk-skin [style*=";color:#5FD3A0"],body.mk-skin [style*="; color:#5FD3A0"]{color:#2E7A4F!important;}
+body.mk-skin [style^="color:#A6EBCB"],body.mk-skin [style*=";color:#A6EBCB"]{color:#2E7A4F!important;}
+body.mk-skin [style^="color:#F4A6A6"],body.mk-skin [style*=";color:#F4A6A6"]{color:#A3332E!important;}
+body.mk-skin [style*="color:#fff"],body.mk-skin [style*="color:#FFF"]{color:var(--mk-ink)!important;}
+body.mk-skin .btn1[style*="color:#fff"],body.mk-skin .btn1[style*="color:#FFF"]{color:#FBF3E4!important;}
+
+/* inline tints and borders */
+body.mk-skin [style*="background:rgba(217,180,94"],body.mk-skin [style*="background:rgba(240,212,138"]{background:rgba(169,137,79,.13)!important;}
+body.mk-skin [style*="background:rgba(255,255,255"],body.mk-skin [style*="background:rgba(141,181,165"]{background:rgba(90,56,32,.06)!important;}
+body.mk-skin [style*="background:rgba(4,20,15"],body.mk-skin [style*="background:rgba(0,0,0"]{background:rgba(251,245,233,.96)!important;}
+body.mk-skin [style*="background:rgba(240,122,122"]{background:rgba(163,51,46,.08)!important;}
+body.mk-skin [style*="background:rgba(95,211,160"]{background:rgba(46,122,79,.10)!important;}
+body.mk-skin [style*="background:#D9B45E"],body.mk-skin [style*="background:linear-gradient(135deg,#D9B45E"]{background:var(--mk-cedar)!important;color:#FBF3E4!important;}
+body.mk-skin [style*="rgba(217,180,94"][style*="border"],body.mk-skin [style*="rgba(240,212,138"][style*="border"],
+body.mk-skin [style*="rgba(255,255,255"][style*="border"],body.mk-skin [style*="rgba(141,181,165"][style*="border"]{border-color:rgba(169,137,79,.45)!important;}
+body.mk-skin [style*="border:1px solid #D9B45E"],body.mk-skin [style*="border:1px solid #F0D48A"]{border-color:var(--mk-cedar)!important;}
+body.mk-skin [style*="rgba(240,122,122"][style*="border"]{border-color:rgba(163,51,46,.45)!important;}
+body.mk-skin [style*="rgba(95,211,160"][style*="border"]{border-color:rgba(46,122,79,.45)!important;}
+body.mk-skin hr{border-color:rgba(169,137,79,.35);}
+body.mk-skin a{color:var(--mk-cedar);}
+
+/* charts drawn as SVG */
+body.mk-skin svg text[fill="#8DB5A5"]{fill:var(--mk-ink2);}
+body.mk-skin svg text[fill="#EEE8D5"]{fill:var(--mk-ink);}
+body.mk-skin svg text[fill="#D9B45E"]{fill:#7A4F1E;}
+body.mk-skin ::-webkit-scrollbar-thumb{background:rgba(90,56,32,.3);}
+/* segmented tabs reused from the sign-in card (Add: Single Word / Bulk Add, …) */
+body.mk-skin .auth-tab{color:var(--mk-ink2);min-height:44px;}
+body.mk-skin .auth-tab.act{background:var(--mk-cedar);color:#FBF3E4;box-shadow:none;}
