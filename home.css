@@ -1,0 +1,149 @@
+/* ═══ Maktabti home: madrasa courtyard + parchment panel ═══
+   Only applies on the home screen (body.home-mode / .mk-home); other screens
+   keep the existing look. */
+@font-face{font-family:"Aref Ruqaa";src:url("fonts/ArefRuqaa-Bold.ttf") format("truetype");font-weight:700;font-display:swap;}
+:root{--mk-parch:#F3EAD8;--mk-parch2:#EADDC4;--mk-ink:#22170D;--mk-ink2:#5B4630;--mk-cedar:#5A3820;--mk-cedar2:#3F2614;
+  --mk-brass:#A9894F;--mk-zellij:#3E6B5A;}
+
+/* the page around the home screen: warm plaster, no night sky, skyline or lanterns */
+body.home-mode{background:#E9DECB;color:var(--mk-ink);}
+body.home-mode .sky,body.home-mode #stars,body.home-mode #stars2,body.home-mode .orb,body.home-mode .glow,
+body.home-mode .skyline,body.home-mode .hanger{display:none!important;}
+body.home-mode::before{content:none;}
+body.home-mode .shell{padding-bottom:0;}
+body.home-mode nav{border-bottom-color:rgba(90,56,32,.18);margin-bottom:0;padding:12px 0 10px;}
+body.home-mode nav>div:first-child span:first-child{color:var(--mk-cedar)!important;}
+body.home-mode nav>div:first-child span:last-child{color:var(--mk-ink2)!important;}
+body.home-mode nav .nb{color:var(--mk-ink2);}
+body.home-mode nav .nb.act{background:rgba(90,56,32,.12);color:var(--mk-cedar2);box-shadow:none;}
+body.home-mode .upd-bar{background:var(--mk-parch);color:var(--mk-ink);border-color:var(--mk-brass);}
+
+.mk-home{width:100vw;margin-left:calc(50% - 50vw);font-family:"Amiri",Georgia,"Times New Roman",serif;color:var(--mk-ink);}
+
+/* ── courtyard ── */
+.mk-court{position:relative;overflow:hidden;height:max(400px,calc(56svh - 40px));background:#d9cdb8;}
+.mk-stage{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;}
+.mk-bg{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;}
+/* the inner doorway, in the photo's own coordinates (see DOOR in home.js) */
+.mk-doorway{position:absolute;left:calc(1279/2752*100%);top:calc(815/1536*100%);width:calc(207/2752*100%);height:calc(340/1536*100%);
+  overflow:hidden;border-radius:50% 50% 0 0 / 40% 40% 0 0;background:#1C130C;cursor:pointer;
+  box-shadow:inset 0 0 12px rgba(0,0,0,.6);}
+.mk-doorway.shut{cursor:default;}
+.mk-lib{position:absolute;inset:0;background:#2a1d12 url("library.jpg") 50% 62%/cover no-repeat;}
+/* the door rests on the threshold at its own proportions; the strip above it is dark recess */
+.mk-leaves{position:absolute;left:0;right:0;bottom:0;height:95.6%;perspective:520px;}
+.mk-leaf{position:absolute;top:0;bottom:0;width:50%;background:url("door.jpg") 0 0/200% 100% no-repeat;
+  transition:transform 1.05s cubic-bezier(.45,.05,.3,1),filter 1.05s ease;backface-visibility:hidden;}
+.mk-leaf.l{left:0;transform-origin:0 50%;}
+.mk-leaf.r{right:0;background-position:100% 0;transform-origin:100% 50%;}
+.mk-doorway.open .mk-leaf.l{transform:rotateY(76deg);filter:brightness(.5);}
+.mk-doorway.open .mk-leaf.r{transform:rotateY(-76deg);filter:brightness(.5);}
+
+/* the library grows from the doorway to fill the screen */
+.mk-grow{position:fixed;z-index:50;background:#2a1d12 url("library.jpg") 50% 55%/cover no-repeat;border-radius:50% 50% 0 0 / 40% 40% 0 0;
+  transition:left .9s cubic-bezier(.5,0,.2,1),top .9s cubic-bezier(.5,0,.2,1),width .9s cubic-bezier(.5,0,.2,1),height .9s cubic-bezier(.5,0,.2,1),border-radius .9s,opacity .35s;}
+.mk-grow.full{left:0!important;top:0!important;width:100vw!important;height:100vh!important;border-radius:0;}
+.mk-grow.gone{opacity:0;}
+
+/* title plaque */
+.mk-plaque{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;text-align:center;padding:6px 26px 7px;
+  background:linear-gradient(#F7EFDF,#EFE3CC);border:1.5px solid var(--mk-brass);border-radius:12px;box-shadow:0 3px 10px rgba(40,25,10,.25);}
+.mk-plaque-ar{font-family:"Amiri",serif;font-weight:700;font-size:30px;line-height:1.45;color:var(--mk-ink);}
+.mk-plaque-en{font-size:15px;letter-spacing:.08em;color:var(--mk-ink2);line-height:1.1;}
+
+/* enter button, just below the doors (top set by home.js) */
+.mk-cta{position:absolute;left:0;right:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
+.mk-enter{pointer-events:auto;min-height:48px;padding:10px 34px;border-radius:999px;border:1.5px solid #C9A86A;
+  background:linear-gradient(#64412A,#4E3019);color:#FBF3E4;font-family:"Amiri",Georgia,serif;font-weight:700;font-size:19px;
+  box-shadow:0 4px 14px rgba(30,15,5,.35);cursor:pointer;}
+.mk-enter:disabled{background:#8C7A66;border-color:#B8A586;cursor:default;opacity:.9;}
+.mk-cap{max-width:min(92vw,420px);text-align:center;font-size:13px;line-height:1.35;color:var(--mk-ink);
+  background:rgba(247,239,223,.92);border:1px solid rgba(169,137,79,.55);border-radius:10px;padding:3px 10px;}
+
+/* ── parchment panel ── */
+.mk-panel{position:relative;z-index:4;margin-top:-18px;padding:14px 14px 22px;border-top:3px solid var(--mk-zellij);border-radius:20px 20px 0 0;
+  background:linear-gradient(180deg,#F6EEDF 0%,var(--mk-parch) 60%,#EEE2CC 100%);box-shadow:0 -4px 16px rgba(40,25,10,.18);}
+.mk-meta{text-align:center;font-size:13px;color:var(--mk-ink2);margin-bottom:8px;}
+.mk-meta b{color:var(--mk-cedar);}
+/* the verb-preposition banner keeps its own markup; recolour it for parchment */
+.mk-prep>div{background:#FBF5E9!important;border-color:rgba(169,137,79,.5)!important;color:var(--mk-ink)!important;}
+.mk-prep>div *{color:var(--mk-ink)!important;}
+.mk-prep strong{color:var(--mk-cedar)!important;}
+.mk-prep .btn2{background:var(--mk-cedar)!important;color:#FBF3E4!important;border-color:var(--mk-cedar)!important;min-height:44px;}
+
+.mk-grid{display:flex;flex-direction:column;gap:14px;}
+
+/* inkwell: full image revealed over the empty one from the ink's bottom up */
+.mk-inkrow{display:flex;align-items:center;gap:12px;}
+.mk-ink{position:relative;width:62px;aspect-ratio:420/563;flex-shrink:0;}
+.mk-ink img{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply;}
+.mk-ink-s{position:absolute;left:27%;width:48%;height:3.2%;transform:translateY(-50%);border-radius:50%;background:rgba(10,8,6,.75);mix-blend-mode:multiply;}
+.mk-ink-h{font-size:18px;color:var(--mk-ink);}
+.mk-ink-h b{font-weight:700;}
+.mk-link{font:inherit;font-weight:700;color:var(--mk-cedar);background:none;border:none;text-decoration:underline dashed var(--mk-brass);text-underline-offset:4px;text-decoration-thickness:1.5px;
+  padding:12px 4px;margin:-12px 0;cursor:pointer;}
+.mk-ink-hint{font-size:13px;color:var(--mk-ink2);}
+
+/* dialect filter: one row, scrolls sideways if it must */
+.mk-dials{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;}
+.mk-dials::-webkit-scrollbar{display:none;}
+.mk-dia{flex:1 0 auto;min-width:60px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 10px;
+  border-radius:12px;border:1.5px solid rgba(169,137,79,.6);background:#FBF5E9;color:var(--mk-ink);font-family:inherit;font-size:14px;cursor:pointer;}
+.mk-dia.on{background:var(--mk-cedar);border-color:var(--mk-cedar);color:#FBF3E4;}
+.mk-dot{width:16px;height:16px;border-radius:50%;background:var(--dot,var(--dia,transparent));box-shadow:0 0 0 1.5px rgba(34,23,13,.7);}
+.mk-dia.on .mk-dot{box-shadow:0 0 0 1.5px #FBF3E4;}
+
+/* level lawhs: lawh.png with its crown, count and name in the writing panel */
+.mk-levels{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;}
+.mk-lcol{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;}
+.mk-lawh{position:relative;display:block;width:100%;aspect-ratio:533/873;padding:0;border:none;background:none;cursor:pointer;
+  filter:drop-shadow(2px 4px 5px rgba(40,25,10,.35));}
+.mk-lawh img{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.mk-lawh .lawh-crown{position:absolute;inset:0;pointer-events:none;background:var(--dia,transparent);mix-blend-mode:multiply;
+  -webkit-mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;}
+.mk-lw{position:absolute;top:30%;bottom:14.5%;left:23.5%;right:23.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;color:#17110A;padding:0 3px;}
+.mk-n{font-family:"Aref Ruqaa","Amiri",serif;font-weight:700;font-size:26px;line-height:1;white-space:nowrap;}
+.mk-ln{font-family:"Aref Ruqaa","Amiri",serif;font-weight:700;font-size:9.5px;line-height:1.1;white-space:nowrap;margin-top:2px;}
+.mk-sched{text-align:center;font-size:11px;line-height:1.2;color:var(--mk-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mk-q{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;border-radius:8px;
+  border:1px solid rgba(169,137,79,.6);background:#FBF5E9;color:var(--mk-ink);font-family:inherit;cursor:pointer;line-height:1.15;}
+.mk-q span{font-size:10.5px;white-space:nowrap;color:var(--mk-ink2);}
+.mk-q b{font-size:15px;}
+
+/* Mastered bookcase and Vault chest */
+.mk-stores{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;}
+.mk-scol{display:flex;flex-direction:column;gap:6px;align-items:stretch;}
+.mk-store{position:relative;display:flex;align-items:flex-end;justify-content:center;height:162px;padding:0 0 4px;border:none;background:none;cursor:pointer;}
+.mk-scol .mk-btn{font-size:13.5px;padding:6px 8px;line-height:1.25;}
+.mk-store img{display:block;filter:drop-shadow(3px 6px 8px rgba(40,25,10,.35));}
+.mk-case img{height:150px;width:auto;}
+.mk-chest img{width:100%;max-width:220px;height:auto;}
+.mk-plq{position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap;padding:4px 14px;border-radius:9px;
+  background:linear-gradient(#F7EFDF,#EFE3CC);border:1.5px solid var(--mk-brass);font-family:inherit;font-weight:700;font-size:16px;color:var(--mk-ink);
+  box-shadow:0 2px 6px rgba(40,25,10,.25);}
+.mk-btn{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid rgba(90,56,32,.45);background:#FBF5E9;color:var(--mk-cedar2);
+  font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;}
+.mk-btn.wide{width:100%;}
+.mk-btn.quiet{font-weight:400;color:var(--mk-ink2);}
+.mk-row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.mk-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+
+/* ── computer: courtyard across the top, one parchment band below ── */
+@media(min-width:900px){
+  .mk-court{height:clamp(440px,62vh,720px);}
+  .mk-plaque-ar{font-size:34px;}
+  .mk-panel{margin-top:0;border-radius:0;padding:16px 28px 26px;}
+  .mk-grid{display:grid;grid-template-columns:minmax(260px,320px) 1fr minmax(320px,400px);grid-template-areas:"left levels stores" "add levels stores";
+    gap:16px 28px;align-items:start;max-width:1500px;margin:0 auto;}
+  .mk-left{grid-area:left;display:flex;flex-direction:column;gap:12px;}
+  .mk-levels{grid-area:levels;gap:12px;max-width:560px;justify-self:center;width:100%;}
+  .mk-stores{grid-area:stores;}
+  .mk-add{grid-area:add;}
+  .mk-dials{flex-wrap:wrap;overflow:visible;}
+  .mk-dia{flex:0 0 auto;}
+  .mk-n{font-size:32px;}
+  .mk-ln{font-size:11px;}
+  .mk-case img{height:170px;}
+}
+@media(prefers-reduced-motion:reduce){.mk-leaf,.mk-grow{transition:none!important;}}

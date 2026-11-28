@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
-<title>مفرداتي · Mufradaati</title>
+<title>مكتبتي · Maktabti</title>
 <link rel="manifest" href="/manifest.json"/>
 <meta name="theme-color" content="#04140F"/>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-title" content="Mufradaati"/>
+<meta name="apple-mobile-web-app-title" content="Maktabti"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Philosopher:ital,wght@0,400;0,700;1,400&family=Mirza:wght@400;500;600;700&family=Amiri:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"/>
@@ -119,7 +119,9 @@ nav .nb{white-space:nowrap;}
 <script src="stats.js" defer></script>
 <script src="poetry.js" defer></script>
 <script src="practice.js" defer></script>
+<script src="home.js" defer></script>
 <link rel="stylesheet" href="theme.css"/>
+<link rel="stylesheet" href="home.css"/>
 </head>
 <body>
 <div class="sky"></div><canvas id="stars"></canvas><canvas id="stars2"></canvas><div class="orb sun" id="sun"></div><div class="orb moon" id="moon"><svg viewBox="0 0 64 64"><path d="M40 8A24 24 0 1 0 40 56A18 18 0 1 1 40 8Z" fill="#F6DC96"/></svg></div>
@@ -1196,7 +1198,7 @@ function exportDeck(){
   const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download=`mufradaati-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.download=`maktabti-backup-${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   toast(`${uw.length} words exported ✓`);
@@ -2233,8 +2235,8 @@ function R(){
   app.innerHTML=`<div class="shell">
     <nav>
       <div style="display:flex;align-items:center;gap:10px;cursor:pointer" onclick="V('home')">
-        <span style="font-family:'Mirza','Amiri',serif;font-size:24px;color:#D9B45E">مفرداتي</span>
-        <span style="font-size:10px;color:#8DB5A5;letter-spacing:.15em;text-transform:uppercase">Mufradaati</span>
+        <span style="font-family:'Mirza','Amiri',serif;font-size:24px;color:#D9B45E">مكتبتي</span>
+        <span style="font-size:10px;color:#8DB5A5;letter-spacing:.15em;text-transform:uppercase">Maktabti</span>
       </div>
       <div style="display:flex;gap:3px;align-items:center;flex-wrap:wrap;justify-content:center">
         <span class="sync-dot" id="sync-dot" title="Sync status"></span>
@@ -2264,8 +2266,8 @@ function renderAuth(){
   return`<div class="auth-wrap">
     <div class="auth-box">
       <div style="text-align:center;margin-bottom:28px">
-        <div style="font-family:'Mirza','Amiri',serif;font-size:46px;color:#D9B45E;line-height:1">مفرداتي</div>
-        <div style="font-size:11px;color:#8DB5A5;letter-spacing:.2em;text-transform:uppercase;margin-top:6px">Mufradaati</div>
+        <div style="font-family:'Mirza','Amiri',serif;font-size:46px;color:#D9B45E;line-height:1">مكتبتي</div>
+        <div style="font-size:11px;color:#8DB5A5;letter-spacing:.2em;text-transform:uppercase;margin-top:6px">Maktabti</div>
       </div>
       <div style="display:flex;gap:4px;background:rgba(255,255,255,.04);border-radius:10px;padding:4px;margin-bottom:24px">
         <button class="auth-tab${isLogin?" act":""}" onclick="authTab='login';R()">Sign In</button>
@@ -2339,83 +2341,114 @@ async function doAuthRegister(){
 function doLogout(){sLS("mufradat-session",null);CU=null;prog={};uw=[];lastSyncedWords={};lastSyncedProg={};authTab="login";R();}
 
 // ── HOME ──
+// ── HOME: the madrasa courtyard (Maktabti) ──
+// Every control from the earlier home screen is here with the same counts,
+// conditions and tap actions; only the look changed. Door art and the walk-in
+// live in home.js / home.css.
+const MK_LEVELS=[["L1","L1Q"],["L2B","L2A"],["L3","L3Q"],["L4","L4Q"],["L5B","L5A"]];
 function rH(){
   const words=bw(),dn=words.filter(w=>isDue(w)&&(df==="All"||w.dialect===df));
   const l1c=words.filter(w=>w.leitnerLevel==="L1").length,today=new Date();
   const dials=["All",...new Set(words.map(w=>w.dialect))];
-  const rb=LV.filter(l=>l.r).map(lv=>{
-    const c=words.filter(w=>w.leitnerLevel===lv.id).length;
-    return`<div class="bx" onclick="GL('${lv.id}')" style="background:var(--panel);border:1px solid rgba(${rgb(lv.c)},0.32);border-radius:10px;padding:10px 6px;cursor:pointer;text-align:center">
-      <div class="bxl" style="font-size:9px;color:${lv.c};text-transform:uppercase;font-weight:700;margin-bottom:2px">${lv.l}</div>
-      <div class="bxs" style="font-size:8px;color:#8DB5A5;margin-bottom:6px;line-height:1.2">${lv.s}</div>
-      <div class="bxc" style="font-size:22px;font-weight:700;color:${lv.c}">${c}</div></div>`;
-  }).join("");
-  const hb=[...LV.filter(l=>!l.r&&l.id!=="M"&&l.id!=="V"),{id:"M",l:"Mastered",c:"#F0D48A"}].map(lv=>{
-    const c=words.filter(w=>w.leitnerLevel===lv.id).length;
-    return`<div class="bx${lv.id==="M"?" m":" q"}" onclick="GL('${lv.id}')" style="background:var(--panel);border:1px solid rgba(${rgb(lv.c)},0.18);border-radius:10px;padding:8px 6px;cursor:pointer;text-align:center;opacity:.85">
-      <div class="bxl" style="font-size:8px;color:${lv.c};text-transform:uppercase;font-weight:700;margin-bottom:2px">${lv.l}</div>
-      <div class="bxc" style="font-size:18px;font-weight:700;color:${lv.c}">${c}</div></div>`;
-  }).join("");
-  const dp=dials.map(d=>{
-    const a=df===d,cr=d==="Darija"?"217,180,94":d==="Shaami"?"217,180,94":"217,180,94";
-    return`<button onclick="SD('${d}')" style="padding:4px 12px;border-radius:20px;border:1px solid ${a?`rgba(${cr},0.8)`:"rgba(255,255,255,0.1)"};background:${a?`rgba(${cr},0.15)`:"transparent"};color:${a?`rgb(${cr})`:"#8DB5A5"};font-size:11px;cursor:pointer;font-family:inherit">${dl(d)}</button>`;
-  }).join("");
-  // The bab (door): ajar when today's session is done or in progress, shut
-  // and dimmed when there is nothing to review, otherwise closed and inviting.
-  let cta="";
+  const cnt=id=>words.filter(w=>w.leitnerLevel===id).length;
+
+  // The door: the same five states as before.
   const doneToday=(()=>{try{return localStorage.getItem("mufradat-session-done-"+CU.username)===new Date().toDateString();}catch(e){return false;}})();
-  let babCls="",babClick="enterBab(this)",babText="";
-  if(sessionActive){
-    babCls="ajar";babClick="V('review')";
-    babText=`<div style="font-size:13px;color:#D9B45E;margin-bottom:6px">Session in progress</div><div class="bab-cap" style="margin-top:0">Tap the door to walk back in</div>`;
-  } else if(dn.length){
-    babCls=doneToday?"ajar":"";
-    babText=`<div><span style="color:#F0D48A;font-weight:700;font-size:34px">${dn.length}</span><span style="font-size:13px;color:#8DB5A5;margin-left:8px">word${dn.length!==1?"s":""} to review</span></div><div class="bab-cap">Tap the door to enter the madrasa</div>`;
-  } else {
-    // Nothing is due today. You can still study: the door stays usable (dimmed)
-    // and opens Review Setup with every level that has words left selected.
+  let act="ors",btn="Enter the Madrasa",cap="",shut=false;
+  if(sessionActive){act="review";btn="Walk back in";cap="Session in progress";}
+  else if(dn.length){cap=`${dn.length} word${dn.length!==1?"s":""} to review`;}
+  else{
     const studyable=words.filter(w=>lvi(w.leitnerLevel).r).length;
-    if(!studyable){
-      babCls="shut";babClick="";
-      babText=`<div style="font-size:13px;color:#8DB5A5">Nothing to study yet</div><div style="font-size:11px;color:#8DB5A5;margin-top:4px;line-height:1.5">Words in the queues and the Vault wait until you release them into a level.</div>`;
-    }else{
-      babCls=doneToday?"ajar":"dim";babClick="enterBab(this)";
-      babText=`<div style="font-size:13px;color:#8DB5A5">${doneToday?"Session complete for today":"Nothing due today"}</div>
-        <div class="bab-cap">Tap the door to study anyway</div>
-        <button class="btn2" onclick="ORS()" style="margin-top:10px;font-size:12px;padding:8px 16px">Study anyway →</button>`;
-    }
+    if(!studyable){act="";shut=true;btn="Nothing to study yet";cap="Words in the queues and the Vault wait until you release them into a level.";}
+    else{btn="Study anyway";cap=doneToday?"Session complete for today":"Nothing due today";}
   }
-  cta=`<div class="bab-card"><div class="bab-text">${babText}</div><div class="bab ${babCls}" onclick="${babClick}">${BAB_SVG}</div></div>`;
-  // The fill vessel: a small lantern that fills with light as L1 + L1Q (words "in play") approach the target.
-  const tb=`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;margin-bottom:12px;background:rgba(217,180,94,0.07);border:1px solid rgba(217,180,94,0.2);border-radius:10px">
-    <div style="font-size:11px;color:#8DB5A5">Level 1: <span style="color:#D9B45E;font-weight:600">${l1c}</span> / <span style="color:#D9B45E;cursor:pointer;border-bottom:1px dashed rgba(217,180,94,0.4)" onclick="ET()">${wt}</span> target</div>
-    <div style="display:flex;align-items:center;gap:10px"><span style="font-size:10px;color:#8DB5A5;opacity:.7">${l1c<wt?"add more vocab ↑":""}</span>${vesselHtml(level1InPlay(),wt)}</div></div>`;
-  const masteredCount=words.filter(w=>w.leitnerLevel==="M").length;
-  return`<div style="font-size:11px;color:#8DB5A5;margin-bottom:14px;text-align:center">${DN[today.getDay()]}, ${today.toLocaleDateString("en",{month:"long",day:"numeric",year:"numeric"})} · <span style="color:#D9B45E">@${CU.username}</span></div>
-  ${tb}
-  ${prepBanner()}
-  <div style="margin-bottom:12px"><div style="font-size:10px;color:#8DB5A5;letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px">Dialect Filter</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap">${dp}</div></div>
-  ${sh("Review Levels")}
-  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:14px">${rb}</div>
-  ${sh("Queues & Holding")}
-  <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:18px">${hb}</div>
-  <div class="hero-wrap"><svg class="lantern l-a" viewBox="0 0 44 100" aria-hidden="true"><use href="#lan"/></svg><svg class="lantern l-b" viewBox="0 0 44 100" aria-hidden="true"><use href="#lan"/></svg><svg class="lantern l-c" viewBox="0 0 44 100" aria-hidden="true"><use href="#lan"/></svg>
-  <div style="background:var(--panel);border:1px solid rgba(217,180,94,0.18);border-radius:16px;padding:22px;margin-bottom:12px">${cta}</div></div>
-  ${(()=>{
-    const vc=words.filter(w=>w.leitnerLevel==="V").length;
-    if(!vc)return "";
-    const n=Math.max(1,Math.min(parseInt(vaultRandomN,10)||10,vc));
-    return`<div style="display:flex;gap:8px;margin-bottom:8px">
-      <button onclick="GL('V')" style="flex:1;padding:12px;background:rgba(141,181,165,0.10);border:1px solid rgba(141,181,165,0.35);border-radius:10px;color:#8DB5A5;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;text-align:left;padding-left:16px">🗄 Vault — ${vc} word${vc!==1?"s":""} waiting</button>
-      <button onclick="addNFromVault()" title="Add ${n} word(s) from the Vault into ${lvi(vaultDest()).l}" style="padding:12px 16px;background:rgba(217,180,94,0.10);border:1px solid rgba(217,180,94,0.35);border-radius:10px;color:#D9B45E;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;flex-shrink:0">+${n} →</button>
+  window.__mkAct=act;
+
+  // Inkwell: Level 1 + L1 Queue against the Level 1 target (was the lantern vessel).
+  const inPlay=level1InPlay(),fill=Math.max(0,Math.min(1,inPlay/Math.max(1,wt)));
+  const surf=(80-27*fill).toFixed(1); // ink surface, % down the inkwell image
+  const ink=`<div class="mk-ink" title="Level 1 + L1 Queue: ${inPlay} of ${wt}">
+      <img class="mk-ink-e" src="ink-empty.jpg" alt="">
+      <img class="mk-ink-f" src="ink-full.jpg" alt="" style="clip-path:inset(${surf}% 0 0 0)">
+      ${fill>0&&fill<1?`<i class="mk-ink-s" style="top:${surf}%"></i>`:""}
+    </div>
+    <div class="mk-ink-t">
+      <div class="mk-ink-h">Level 1: <b>${l1c}</b> / <button class="mk-link" onclick="ET()" title="Change the Level 1 target">${wt}</button> target</div>
+      ${l1c<wt?`<div class="mk-ink-hint">add more vocab ↑</div>`:""}
     </div>`;
-  })()}
-  ${masteredHomeHtml()}
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-    <button class="btn2" style="padding:12px;text-align:center;width:100%" onclick="V('add')">+ Add Word</button>
-    <button class="btn2" style="padding:12px;text-align:center;width:100%;color:#D9B45E;border-color:rgba(217,180,94,.35)" onclick="V('import')">✦ AI Import</button>
-  </div>`;
+
+  // Dialect filter: "All" plus each dialect in use, each with its crown-colour dot.
+  const dp=dials.map(d=>{
+    const a=df===d,key=String(d||"").replace(/"/g,"");
+    return`<button class="mk-dia${a?" on":""}" onclick="SD('${d}')">${d==="All"?"":`<i class="mk-dot" data-dia="${key}"></i>`}<span>${d==="All"?"All":dl(d)}</span></button>`;
+  }).join("");
+
+  // Level lawhs: crown painted only when exactly one dialect is selected.
+  const one=df!=="All"?String(df).replace(/"/g,""):"";
+  const lv=MK_LEVELS.map(([id,q])=>{
+    const L=lvi(id),Q=lvi(q),n=cnt(id),qn=cnt(q);
+    return`<div class="mk-lcol">
+      <button class="mk-lawh" data-dia="${one}" onclick="GL('${id}')" aria-label="${L.l}: ${n} words">
+        <img src="lawh.png" alt="" draggable="false"><i class="lawh-crown"></i>
+        <span class="mk-lw"><span class="mk-n">${n}</span><span class="mk-ln">${L.l}</span></span>
+      </button>
+      <div class="mk-sched">${L.s}</div>
+      <button class="mk-q" onclick="GL('${q}')"><span>${Q.l}</span><b>${qn}</b></button>
+    </div>`;
+  }).join("");
+
+  // Mastered (bookcase) and Vault (chest), with their existing buttons.
+  const mTotal=cnt("M"),vc=cnt("V");
+  let mBtns="";
+  if(mTotal){
+    const d=dailyMasteredLeft(),done=!d.left.length;
+    mBtns=`<button class="mk-btn wide${done?" quiet":""}" onclick="${done?"V('bonus-config')":"startDailyMastered()"}">${done?`✓ Mastered review done today (${d.total})`:`⭐ Mastered review — ${d.left.length} left today`}</button>
+      <div class="mk-row2"><button class="mk-btn" onclick="setDailyTarget()" title="Mastered words to review each day — tap to change">${dailyTarget()}/day ✎</button><button class="mk-btn" onclick="V('bonus-config')" title="Extra mastered drill — pick how many">More</button></div>`;
+  }
+  const vn=Math.max(1,Math.min(parseInt(vaultRandomN,10)||10,vc));
+  const vBtns=vc?`<button class="mk-btn wide" onclick="addNFromVault()" title="Add ${vn} word(s) from the Vault into ${lvi(vaultDest()).l}">+${vn} → ${lvi(vaultDest()).l}</button>`:"";
+
+  return`<section class="mk-home">
+  <div class="mk-court" id="mk-court">
+    <div class="mk-stage" id="mk-stage">
+      <img class="mk-bg" src="court.jpg" alt="A madrasa courtyard with a carved central doorway" draggable="false">
+      <div class="mk-doorway${shut?" shut":""}" id="mk-doorway" onclick="mkEnter()" role="button" aria-label="${btn}">
+        <div class="mk-lib"></div>
+        <div class="mk-leaves"><div class="mk-leaf l"></div><div class="mk-leaf r"></div></div>
+      </div>
+    </div>
+    <div class="mk-plaque"><div class="mk-plaque-ar" lang="ar" dir="rtl">مكتبتي</div><div class="mk-plaque-en">Maktabti</div></div>
+    <div class="mk-cta" id="mk-cta">
+      <button class="mk-enter" onclick="mkEnter()"${shut?" disabled":""}>${btn}</button>
+      ${cap?`<div class="mk-cap">${cap}</div>`:""}
+    </div>
+  </div>
+  <div class="mk-panel">
+    <div class="mk-meta">${DN[today.getDay()]}, ${today.toLocaleDateString("en",{month:"long",day:"numeric",year:"numeric"})} · <b>@${CU.username}</b></div>
+    <div class="mk-prep">${prepBanner()}</div>
+    <div class="mk-grid">
+      <div class="mk-left">
+        <div class="mk-inkrow">${ink}</div>
+        <div class="mk-dials">${dp}</div>
+      </div>
+      <div class="mk-levels">${lv}</div>
+      <div class="mk-stores">
+        <div class="mk-scol">
+          <button class="mk-store mk-case" onclick="GL('M')" aria-label="Mastered: ${mTotal} words"><img src="bookcase.png" alt="" draggable="false"><span class="mk-plq">Mastered · ${mTotal}</span></button>
+          ${mBtns}
+        </div>
+        <div class="mk-scol">
+          <button class="mk-store mk-chest" onclick="GL('V')" aria-label="Vault: ${vc} words"><img src="chest.png" alt="" draggable="false"><span class="mk-plq">Vault · ${vc}</span></button>
+          ${vBtns}
+        </div>
+      </div>
+      <div class="mk-add">
+        <button class="mk-btn" onclick="V('add')">+ Add Word</button>
+        <button class="mk-btn" onclick="V('import')">✦ AI Import</button>
+      </div>
+    </div>
+  </div>
+</section>`;
 }
 
 // ── LEVELS ──

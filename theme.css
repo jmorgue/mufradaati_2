@@ -250,11 +250,11 @@ button[onclick="gradeBonusCard(true)"]{border-color:rgba(95,211,160,.55)!importa
    These lines are the ONLY place the dialect colours are set; keys are the
    stored card.dialect values. Used to paint the lawh's crown; Fusha and any other
    value (Other, empty) leave the crown its own white. */
-.ff[data-dia="Darija"]  {--dia:#A2443B;}   /* madder red */
-.ff[data-dia="Shaami"]  {--dia:#2F4E86;}   /* indigo */
-.ff[data-dia="Egyptian"]{--dia:#74A04F;}   /* light olive green, shown as Masri */
-.ff[data-dia="MSA"]     {--dia:transparent;} /* Fusha: the crown keeps its own white paint (al-lahja al-bayda) */
-.ff[data-dia="Gulf"]    {--dia:#E3A21E;}   /* saffron yellow, Khaliji */
+[data-dia="Darija"]  {--dia:#A2443B;}   /* madder red */
+[data-dia="Shaami"]  {--dia:#2F4E86;}   /* indigo */
+[data-dia="Egyptian"]{--dia:#74A04F;}   /* light olive green, shown as Masri */
+[data-dia="MSA"]     {--dia:transparent;--dot:#F5EFE2;} /* Fusha: the crown keeps its own white paint (al-lahja al-bayda) */
+[data-dia="Gulf"]    {--dia:#E3A21E;}   /* saffron yellow, Khaliji */
 /* (the old arch card used these as its border colour; the lawh shows no outline) */
 
 /* a new card fades in; it never moves while it is being read */
@@ -345,3 +345,11 @@ html.no-scene-motion .m-world,html.no-scene-motion .m-enter .pend,html.no-scene-
    fading in over the warm fallback instead of painting in strip by strip */
 .m-photo{opacity:0;transition:opacity .6s ease-out;}
 html.scene-ready .m-photo{opacity:1;}
+
+/* ── review: the library photo fills the whole frame (behind the header and buttons too) ── */
+body.medina-mode .m-world{position:fixed;inset:0;z-index:-1;}
+body.medina-mode .m-photo{-webkit-mask-image:none;mask-image:none;}
+/* a soft shade under the header so the progress bar and labels stay readable */
+body.medina-mode .m-world::after{content:'';position:absolute;left:0;right:0;top:0;height:220px;pointer-events:none;
+  background:linear-gradient(rgba(8,10,8,.72),rgba(8,10,8,0));}
+body.medina-mode .medina::after{position:fixed;height:30vh;}

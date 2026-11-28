@@ -239,7 +239,7 @@
     const shell=document.querySelector(".shell");
     if(!updateReady||!shell||shell.querySelector(".upd-bar"))return;
     if(typeof view!=="undefined"&&view==="review")return;   // never over a flashcard
-    shell.insertAdjacentHTML("afterbegin",'<div class="upd-bar"><span>A newer version of Mufradaati is ready.</span><button onclick="applyUpdate()">Update now</button></div>');
+    shell.insertAdjacentHTML("afterbegin",'<div class="upd-bar"><span>A newer version of Maktabti is ready.</span><button onclick="applyUpdate()">Update now</button></div>');
   }
   window.applyUpdate=async function(){
     if(typeof sessionActive!=="undefined"&&sessionActive&&!confirm("Your session in progress will end. Update anyway?"))return;
