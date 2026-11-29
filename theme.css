@@ -304,16 +304,20 @@ html.no-scene-motion .m-world,html.no-scene-motion .m-enter .pend,html.no-scene-
 .fb.lawh{transform:rotateY(180deg);}
 
 /* ── seat the lawh in the hall: same light, same warmth, a soft shadow on the floor ── */
-/* colour grade first (studio-white → warm low light), then the dialect rim, then the shadow */
+/* colour grade on the board (studio-white → warm low light); the shadow is on .lawh-sh below */
 .lawh-img{filter:brightness(.95) contrast(.9) saturate(1.05)
-  drop-shadow(0 2px 3px rgba(20,11,3,.45)) drop-shadow(7px 4px 16px rgba(30,17,5,.42));}
+  ;-webkit-mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;}
+/* the board image is a JPEG cut to shape by lawh-mask.png; its shadow sits on this wrapper,
+   because a mask on the image itself would cut the shadow off */
+.lawh-sh{position:absolute;inset:0;pointer-events:none;
+  filter:drop-shadow(0 2px 3px rgba(20,11,3,.45)) drop-shadow(7px 4px 16px rgba(30,17,5,.42));}
 /* the room's light on the board: warm from the upper left, falling off to the lower right.
    Clipped to the board's own shape so it never spills onto the scene. */
 .lawh-light{position:absolute;inset:0;pointer-events:none;
   background:radial-gradient(ellipse 85% 60% at 22% 8%,rgba(255,214,150,.16),rgba(255,214,150,0) 70%),
              linear-gradient(150deg,rgba(255,214,150,0) 40%,rgba(48,27,8,.22) 100%),
              linear-gradient(rgba(214,168,104,.10),rgba(214,168,104,.10));  /* the hall's warm haze */
-  -webkit-mask:url("lawh.png") 0 0/100% 100% no-repeat;mask:url("lawh.png") 0 0/100% 100% no-repeat;}
+  -webkit-mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;}
 /* standing on the floor: a dark contact line where the foot meets the tiles,
    fading into a soft pool of shadow cast back and to the right (light is upper left) */
 .lawh-floor{position:relative;width:118%;height:34px;margin:-17px 0 0 -6%;pointer-events:none;z-index:-1;

@@ -93,12 +93,13 @@ body.home-mode .upd-bar{background:var(--mk-parch);color:var(--mk-ink);border-co
 .mk-dot{width:16px;height:16px;border-radius:50%;background:var(--dot,var(--dia,transparent));box-shadow:0 0 0 1.5px rgba(34,23,13,.7);}
 .mk-dia.on .mk-dot{box-shadow:0 0 0 1.5px #FBF3E4;}
 
-/* level lawhs: lawh.png with its crown, count and name in the writing panel */
+/* level lawhs: lawh.jpg cut to shape by lawh-mask.png, with its crown, count and name in the writing panel */
 .mk-levels{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;}
 .mk-lcol{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;}
 .mk-lawh{position:relative;display:block;width:100%;aspect-ratio:533/873;padding:0;border:none;background:none;cursor:pointer;
   filter:drop-shadow(2px 4px 5px rgba(40,25,10,.35));}
-.mk-lawh img{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.mk-lawh img{position:absolute;inset:0;width:100%;height:100%;display:block;
+  -webkit-mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;mask:url("lawh-mask.png") 0 0/100% 100% no-repeat;}
 .mk-lawh .lawh-crown{position:absolute;inset:0;pointer-events:none;background:var(--dia,transparent);mix-blend-mode:multiply;
   -webkit-mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;mask:url("lawh-crown.png") 0 0/100% 100% no-repeat;}
 .mk-lw{position:absolute;top:30%;bottom:14.5%;left:23.5%;right:23.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;

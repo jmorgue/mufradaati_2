@@ -2390,7 +2390,7 @@ function rH(){
     const L=lvi(id),Q=lvi(q),n=cnt(id),qn=cnt(q);
     return`<div class="mk-lcol">
       <button class="mk-lawh" data-dia="${one}" onclick="GL('${id}')" aria-label="${L.l}: ${n} words">
-        <img src="lawh.png" alt="" draggable="false"><i class="lawh-crown"></i>
+        <img src="lawh.jpg" alt="" draggable="false"><i class="lawh-crown"></i>
         <span class="mk-lw"><span class="mk-n">${n}</span><span class="mk-ln">${L.l}</span></span>
       </button>
       <div class="mk-sched">${L.s}</div>
@@ -3323,11 +3323,11 @@ function rRV(){
   <div class="hang"><div class="pend">
   <div class="fw" onclick="if(!fl)FC()">
     <div class="fi${fl?" fl":""}">
-      <div class="ff lawh" data-dia="${dia}"><img class="lawh-img" src="lawh.png" alt="" draggable="false"><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
+      <div class="ff lawh" data-dia="${dia}"><span class="lawh-sh"><img class="lawh-img" src="lawh.jpg" alt="" draggable="false"></span><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
         <div class="lawh-lbl">${iae?"What does this mean?":"How do you write this?"}</div>
         ${iae?`<div class="lawh-ar" style="${arStyle}">${ft}</div>`:`<div class="lawh-en" style="font-size:${enSize}px">${ft}</div>`}
       </div></div>
-      <div class="ff fb lawh" data-dia="${dia}"><img class="lawh-img" src="lawh.png" alt="" draggable="false"><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
+      <div class="ff fb lawh" data-dia="${dia}"><span class="lawh-sh"><img class="lawh-img" src="lawh.jpg" alt="" draggable="false"></span><div class="lawh-crown"></div><div class="lawh-light"></div><div class="lawh-txt">
         <div class="lawh-lbl" style="margin-bottom:6px">Answer</div>
         ${!iae?`<div class="lawh-ar" style="${arStyle}">${bt}</div>`:`<div class="lawh-en" style="font-size:${enSize}px">${bt}</div>`}
         ${card.example?`<div class="lawh-ex" style="${arS(card)}">"${arT(card,"example")}"</div>`:""}
